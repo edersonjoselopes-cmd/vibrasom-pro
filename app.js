@@ -222,12 +222,24 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   ];
 
   // ─── Estado Global ─────────────────────────────────────────────────────────
+  const FREE_AI_DAILY_LIMIT = 3;
+
   const state = {
     activeTab: 'analyzer',
-    referenceHz: 440,
+    analyzerRefHz: 440,
+    tunerRefHz: 440,
     vizMode: 'spectrum',
     tunerMode: 'chromatic',
     learnFilter: 'all',
+
+    // Autenticação & Assinatura (Supabase)
+    supabaseConfig: { supabaseUrl: '', supabaseAnonKey: '' },
+    supabaseClient: null,
+    session: null,
+    profile: null,
+    authReady: false,
+    checkoutUrlMensal: CHECKOUT_URL_MENSAL,
+    checkoutUrlAnual: CHECKOUT_URL_ANUAL,
 
     // Última medição válida do analisador (enviada automaticamente ao Tutor IA)
     lastMeasurement: null,
@@ -238,8 +250,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     // Diagnóstico do microfone
     lastDiagnosticText: '',
 
-    // Síntese de áudio (Aba 2)
-    synthMode: 'binaural',
+    // Síntese de áudio (Aba 2) — começa em Tom Puro para liberar uso gratuito imediato
+    synthMode: 'pure',
     binauralPreset: 'alpha',
     carrierHz: 200,
     beatHz: 10,
@@ -325,6 +337,332 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     const m = Math.floor(totalSec / 60);
     const s = totalSec % 60;
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function getBrazilTodayStr() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    } catch {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+
+  function isProActive() {
+    if (!state.session || !state.profile) return false;
+    if (state.profile.plan !== 'pro' || state.profile.subscription_status !== 'active') return false;
+    if (!state.profile.current_period_end) return true;
+    const endMs = new Date(state.profile.current_period_end).getTime();
+    return Number.isFinite(endMs) && endMs > Date.now();
+  }
+
+  function getAiUsedToday() {
+    if (!state.profile) return 0;
+    return state.profile.ai_last_used_date === getBrazilTodayStr()
+      ? Number(state.profile.ai_daily_count || 0)
+      : 0;
+  }
+
+  function getCheckoutUrlWithEmail(baseUrl) {
+    if (!baseUrl || baseUrl.includes('checkout.exemplo.com')) return baseUrl;
+    const email = (state.session && state.session.user && state.session.user.email) || '';
+    if (!email) return baseUrl;
+    try {
+      const u = new URL(baseUrl);
+      if (!u.searchParams.has('email')) {
+        u.searchParams.set('email', email);
+      }
+      return u.toString();
+    } catch {
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      return `${baseUrl}${sep}email=${encodeURIComponent(email)}`;
+    }
+  }
+
+  function updateCheckoutLinks() {
+    const linkM = $('#linkPlanMensal');
+    const linkA = $('#linkPlanAnual');
+    const rawM = state.checkoutUrlMensal || CHECKOUT_URL_MENSAL;
+    const rawA = state.checkoutUrlAnual || CHECKOUT_URL_ANUAL;
+
+    const isPlaceholder =
+      !rawM || rawM.includes('checkout.exemplo.com') ||
+      !rawA || rawA.includes('checkout.exemplo.com');
+
+    linkM.href = getCheckoutUrlWithEmail(rawM);
+    linkA.href = getCheckoutUrlWithEmail(rawA);
+    linkM.dataset.placeholder = isPlaceholder ? '1' : '0';
+    linkA.dataset.placeholder = isPlaceholder ? '1' : '0';
+    $('#proConfigNotice').classList.toggle('hidden', !isPlaceholder);
+  }
+
+  function openProModal(reasonText = '') {
+    updateCheckoutLinks();
+    const reasonEl = $('#proPaywallReason');
+    if (reasonText) {
+      reasonEl.textContent = `🔒 ${reasonText}`;
+      reasonEl.classList.remove('hidden');
+    } else {
+      reasonEl.classList.add('hidden');
+    }
+    openModal('modalPro');
+  }
+
+  function requirePro(featureLabel) {
+    if (isProActive()) return true;
+    openProModal(featureLabel);
+    return false;
+  }
+
+  function updatePlanUI() {
+    const pro = isProActive();
+    document.body.classList.toggle('is-pro', pro);
+
+    const lbl = $('#accountBtnLabel');
+    const badge = $('#accountPlanBadge');
+    const icon = $('#accountBtnIcon');
+
+    if (state.session && state.session.user) {
+      const rawName = (state.profile && state.profile.full_name) || state.session.user.email || 'Conta';
+      const firstName = String(rawName).split(/[\s@]/)[0].slice(0, 12);
+      icon.textContent = pro ? '👑' : '👤';
+      lbl.textContent = firstName || 'Conta';
+      badge.textContent = pro ? '👑 PRO' : 'FREE';
+      badge.className = `plan-pill ${pro ? 'plan-pill-pro' : 'plan-pill-free'}`;
+    } else {
+      icon.textContent = '👤';
+      lbl.textContent = 'Entrar';
+      badge.className = 'plan-pill hidden';
+    }
+
+    // Se perdeu status PRO durante a sessão, volta para opções gratuitas seguras
+    if (!pro) {
+      if (state.synthMode === 'binaural') {
+        state.synthMode = 'pure';
+        if (state.synthPlaying) SynthEngine.stopSynth(false);
+        updateSynthUI();
+      }
+      if (state.timerMinutes > 0) {
+        state.timerMinutes = 0;
+        $$('[data-timer-min]').forEach((b) => b.classList.toggle('active', Number(b.dataset.timerMin) === 0));
+        clearSessionTimer();
+      }
+      if (state.tunerRefHz === 432) {
+        state.tunerRefHz = 440;
+        $$('[data-tuner-ref]').forEach((b) => b.classList.toggle('active', Number(b.dataset.tunerRef) === 440));
+        renderTunerStrings();
+      }
+      if (state.tunerMode !== 'chromatic') {
+        state.tunerMode = 'chromatic';
+        $$('[data-tuner-mode]').forEach((b) => b.classList.toggle('active', b.dataset.tunerMode === 'chromatic'));
+        renderTunerStrings();
+      }
+    }
+
+    updateTutorQuotaUI();
+    updateAccountModalUI();
+  }
+
+  function updateTutorQuotaUI() {
+    const bar = $('#tutorQuotaBar');
+    const txt = $('#tutorQuotaText');
+    const btn = $('#btnTutorQuotaAction');
+    if (!bar || !txt || !btn) return;
+
+    bar.classList.remove('quota-pro', 'quota-limit');
+
+    if (!state.session) {
+      txt.textContent = 'Faça login gratuito • 3 perguntas/dia';
+      btn.textContent = 'Entrar';
+      btn.classList.remove('hidden');
+      btn.dataset.action = 'login';
+      return;
+    }
+
+    if (isProActive()) {
+      bar.classList.add('quota-pro');
+      txt.textContent = '👑 Plano PRO • Perguntas ilimitadas';
+      btn.classList.add('hidden');
+      return;
+    }
+
+    const used = getAiUsedToday();
+    const remaining = Math.max(0, FREE_AI_DAILY_LIMIT - used);
+    if (remaining === 0) {
+      bar.classList.add('quota-limit');
+      txt.textContent = `Limite diário atingido (${FREE_AI_DAILY_LIMIT}/${FREE_AI_DAILY_LIMIT})`;
+      btn.textContent = '👑 Assinar PRO';
+      btn.classList.remove('hidden');
+      btn.dataset.action = 'upgrade';
+    } else {
+      txt.textContent = `Plano FREE • ${remaining}/${FREE_AI_DAILY_LIMIT} perguntas restantes hoje`;
+      btn.textContent = '👑 Ilimitado';
+      btn.classList.remove('hidden');
+      btn.dataset.action = 'upgrade';
+    }
+  }
+
+  function updateAccountModalUI() {
+    if (!state.session || !state.session.user) return;
+    const pro = isProActive();
+    $('#accountEmail').textContent = state.session.user.email || '—';
+
+    const planEl = $('#accountPlanValue');
+    planEl.textContent = pro ? '👑 PRO' : 'FREE';
+    planEl.className = `plan-pill ${pro ? 'plan-pill-pro' : 'plan-pill-free'}`;
+
+    const statusMap = {
+      active: 'Ativa',
+      inactive: 'Inativa (Plano Gratuito)',
+      canceled: 'Cancelada',
+      past_due: 'Pagamento pendente'
+    };
+    const rawStatus = (state.profile && state.profile.subscription_status) || 'inactive';
+    const cycleLabel = (state.profile && state.profile.plan_cycle)
+      ? ` (${state.profile.plan_cycle})`
+      : '';
+    $('#accountStatusValue').textContent = (statusMap[rawStatus] || rawStatus) + (pro ? cycleLabel : '');
+
+    if (state.profile && state.profile.current_period_end) {
+      const dt = new Date(state.profile.current_period_end);
+      $('#accountExpiryValue').textContent = Number.isFinite(dt.getTime())
+        ? dt.toLocaleDateString('pt-BR')
+        : '—';
+    } else {
+      $('#accountExpiryValue').textContent = pro ? 'Indeterminado' : '—';
+    }
+
+    if (pro) {
+      $('#accountAiUsage').textContent = 'Ilimitado (PRO)';
+    } else {
+      $('#accountAiUsage').textContent = `${getAiUsedToday()}/${FREE_AI_DAILY_LIMIT} perguntas`;
+    }
+
+    $('#btnAccountUpgrade').classList.toggle('hidden', pro);
+  }
+
+  // ─── Autenticação Supabase ─────────────────────────────────────────────────
+  function setAuthFeedback(msg, type = 'info') {
+    const el = $('#authFeedback');
+    if (!el) return;
+    if (!msg) {
+      el.className = 'auth-feedback hidden';
+      el.textContent = '';
+      return;
+    }
+    el.textContent = msg;
+    el.className = `auth-feedback ${type}`;
+  }
+
+  function switchAuthTab(tab) {
+    setAuthFeedback('');
+    $('#authTabs').classList.toggle('hidden', tab === 'recovery');
+    $$('[data-auth-tab]').forEach((b) => b.classList.toggle('active', b.dataset.authTab === tab));
+    $('#formLogin').classList.toggle('hidden', tab !== 'login');
+    $('#formSignup').classList.toggle('hidden', tab !== 'signup');
+    $('#formForgot').classList.toggle('hidden', tab !== 'forgot');
+    $('#formRecovery').classList.toggle('hidden', tab !== 'recovery');
+
+    if (tab === 'recovery') {
+      $('#modalAuthTitle').textContent = 'Definir nova senha';
+      $('#modalAuthSubtitle').textContent = 'Escolha uma nova senha para acessar sua conta.';
+    } else {
+      $('#modalAuthTitle').textContent = 'Sua conta VibraSom';
+      $('#modalAuthSubtitle').textContent = 'Acesse o Tutor IA gratuito (3/dia) e sincronize sua assinatura PRO.';
+    }
+  }
+
+  function openAuthModal(defaultTab = 'login', noticeMsg = '') {
+    switchAuthTab(defaultTab);
+    if (noticeMsg) setAuthFeedback(noticeMsg, 'info');
+    openModal('modalAuth');
+  }
+
+  async function refreshProfile(showFeedback = false) {
+    if (!state.supabaseClient || !state.session || !state.session.user) {
+      state.profile = null;
+      updatePlanUI();
+      return null;
+    }
+
+    try {
+      const { data, error } = await state.supabaseClient
+        .from('profiles')
+        .select('id,email,full_name,plan,subscription_status,plan_cycle,current_period_end,payment_provider,ai_daily_count,ai_last_used_date')
+        .eq('id', state.session.user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      state.profile = data || null;
+      updatePlanUI();
+      if (showFeedback) {
+        showToast(isProActive() ? '👑 Assinatura PRO ativa!' : 'Status atualizado (Plano FREE).');
+      }
+      return data;
+    } catch (err) {
+      if (showFeedback) showToast('Não foi possível atualizar o status agora.');
+      return null;
+    }
+  }
+
+  async function initSupabaseAndConfig() {
+    try {
+      const res = await fetch('/api/config', { cache: 'no-store' });
+      if (res.ok) {
+        const cfg = await res.json();
+        if (cfg.checkoutUrlMensal) state.checkoutUrlMensal = cfg.checkoutUrlMensal;
+        if (cfg.checkoutUrlAnual) state.checkoutUrlAnual = cfg.checkoutUrlAnual;
+        state.supabaseConfig = {
+          supabaseUrl: cfg.supabaseUrl || '',
+          supabaseAnonKey: cfg.supabaseAnonKey || ''
+        };
+      }
+    } catch {
+      // Silencioso: app continua funcionando offline/localmente
+    }
+
+    updateCheckoutLinks();
+
+    const { supabaseUrl, supabaseAnonKey } = state.supabaseConfig;
+    if (!supabaseUrl || !supabaseAnonKey || !window.supabase || !window.supabase.createClient) {
+      state.authReady = true;
+      updatePlanUI();
+      return;
+    }
+
+    state.supabaseClient = window.supabase.createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+
+    state.supabaseClient.auth.onAuthStateChange((event, session) => {
+      state.session = session || null;
+      if (event === 'PASSWORD_RECOVERY') {
+        openAuthModal('recovery');
+      }
+      if (session && session.user) {
+        setTimeout(() => { refreshProfile(false); }, 0);
+      } else {
+        state.profile = null;
+        updatePlanUI();
+      }
+    });
+
+    const { data } = await state.supabaseClient.auth.getSession();
+    state.session = (data && data.session) || null;
+    if (state.session) {
+      await refreshProfile(false);
+    } else {
+      updatePlanUI();
+    }
+    state.authReady = true;
   }
 
   // ─── Detecção de Pitch (Autocorrelação Normalizada / NSDF + Parabólica) ────
@@ -584,7 +922,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       let noteInfo = null;
       let specialTag = null;
       if (result.freq) {
-        noteInfo = freqToNoteInfo(result.freq, state.referenceHz);
+        const activeRef = state.activeTab === 'tuner' ? state.tunerRefHz : state.analyzerRefHz;
+        noteInfo = freqToNoteInfo(result.freq, activeRef);
         specialTag = detectSpecialFrequency(result.freq);
 
         state.lastMeasurement = {
@@ -594,7 +933,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
           db: result.db,
           stability,
           detectedTag: specialTag,
-          referenceHz: state.referenceHz,
+          referenceHz: activeRef,
           time: formatTimeClock()
         };
         updateTutorContextBanner();
@@ -1007,12 +1346,13 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   }
 
   function exportTXT() {
+    if (!requirePro('A exportação de relatórios (.TXT, .CSV e PDF) é exclusiva do plano PRO.')) return;
     const stats = getHistoryStats();
     if (!stats) return showToast('Registre pelo menos uma leitura antes de exportar.');
     const lines = [
       'VibraSom PRO — Relatório de Sessão Sonora',
       `Gerado em: ${new Date().toLocaleString('pt-BR')}`,
-      `Referência: A4 = ${state.referenceHz} Hz`,
+      `Referência: A4 = ${state.analyzerRefHz} Hz`,
       `Total de leituras: ${stats.count} | Média: ${stats.avg.toFixed(1)} Hz | Mínima: ${stats.min.toFixed(1)} Hz | Máxima: ${stats.max.toFixed(1)} Hz`,
       '--------------------------------------------------------------------',
       'HORA     | HZ      | NOTA | DESVIO | INTENS.  | ESTAB. | DETECÇÃO'
@@ -1028,6 +1368,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   }
 
   function exportCSV() {
+    if (!requirePro('A exportação de relatórios (.TXT, .CSV e PDF) é exclusiva do plano PRO.')) return;
     const stats = getHistoryStats();
     if (!stats) return showToast('Registre pelo menos uma leitura antes de exportar.');
     const rows = ['Hora,Frequencia_Hz,Nota,Desvio_Cents,Intensidade_dB,Estabilidade_Pct,Deteccao'];
@@ -1041,9 +1382,10 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   }
 
   function exportPDF() {
+    if (!requirePro('A exportação de relatórios (.TXT, .CSV e PDF) é exclusiva do plano PRO.')) return;
     const stats = getHistoryStats();
     if (!stats) return showToast('Registre pelo menos uma leitura antes de gerar o PDF.');
-    $('#printMeta').textContent = `Gerado em ${new Date().toLocaleString('pt-BR')} • Referência A4 = ${state.referenceHz} Hz`;
+    $('#printMeta').textContent = `Gerado em ${new Date().toLocaleString('pt-BR')} • Referência A4 = ${state.analyzerRefHz} Hz`;
     $('#printStats').innerHTML = `
       <span><strong>Leituras:</strong> ${stats.count}</span>
       <span><strong>Média:</strong> ${stats.avg.toFixed(1)} Hz</span>
@@ -1280,7 +1622,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       $('#binauralBeatVal').textContent = `${state.beatHz.toFixed(1)} Hz`;
     } else {
       const waveLabel = state.waveform === 'sine' ? 'Senoidal' : 'Triangular';
-      const noteInfo = freqToNoteInfo(state.pureHz, state.referenceHz);
+      const noteInfo = freqToNoteInfo(state.pureHz, state.analyzerRefHz);
       const spec = detectSpecialFrequency(state.pureHz);
       $('#synthModeLabel').textContent = `Tom Puro • Onda ${waveLabel}`;
       $('#synthReadoutMain').textContent = `${state.pureHz.toFixed(1)} Hz`;
@@ -1324,10 +1666,10 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       return;
     }
     section.classList.remove('hidden');
-    $('#stringsRefLabel').textContent = `A4 = ${state.referenceHz} Hz`;
+    $('#stringsRefLabel').textContent = `A4 = ${state.tunerRefHz} Hz`;
 
     $('#stringsGrid').innerHTML = mode.strings.map((s) => {
-      const f = midiToFreq(s.midi, state.referenceHz);
+      const f = midiToFreq(s.midi, state.tunerRefHz);
       return `<button type="button" class="string-btn" data-string-midi="${s.midi}" data-string-freq="${f.toFixed(2)}">
         <strong>${escapeHtml(s.label)}</strong>
         <span>${f.toFixed(1)} Hz</span>
@@ -1359,14 +1701,14 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       let nearest = mode.strings[0];
       let minDiff = Infinity;
       for (const s of mode.strings) {
-        const sf = midiToFreq(s.midi, state.referenceHz);
+        const sf = midiToFreq(s.midi, state.tunerRefHz);
         const centsDiff = Math.abs(1200 * Math.log2(result.freq / sf));
         if (centsDiff < minDiff) {
           minDiff = centsDiff;
           nearest = s;
         }
       }
-      const targetFreq = midiToFreq(nearest.midi, state.referenceHz);
+      const targetFreq = midiToFreq(nearest.midi, state.tunerRefHz);
       displayNote = nearest.note;
       displayCents = 1200 * Math.log2(result.freq / targetFreq);
       targetMidi = nearest.midi;
@@ -1507,6 +1849,9 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       btn.addEventListener('click', () => {
         const it = LEARN_LIBRARY.find((x) => x.id === btn.dataset.learnSend);
         if (!it) return;
+        if (it.type === 'binaural' && !requirePro('O gerador de Batidas Binaurais Estéreo é exclusivo do plano PRO.')) {
+          return;
+        }
         stopLearnPreview(true);
         if (it.type === 'binaural') {
           state.synthMode = 'binaural';
@@ -1594,6 +1939,12 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     const msg = String(question || '').trim();
     if (!msg || state.chatBusy) return;
 
+    // Exige login gratuito para usar o Tutor IA (protegido no servidor)
+    if (!state.session || !state.session.access_token) {
+      openAuthModal('login', 'Faça login gratuito (ou crie sua conta) para usar o Tutor IA — 3 perguntas grátis por dia!');
+      return;
+    }
+
     state.chatBusy = true;
     $('#btnTutorSend').disabled = true;
     $('#tutorInput').value = '';
@@ -1604,7 +1955,10 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     try {
       const res = await fetch('/api/tutor', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.session.access_token}`
+        },
         body: JSON.stringify({
           message: msg,
           measurement: state.lastMeasurement,
@@ -1612,8 +1966,36 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         })
       });
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 401) {
+        loadingEl.querySelector('.msg-bubble').innerHTML = `<p>${escapeHtml(data.message || 'Faça login gratuito para usar o Tutor IA.')}</p>`;
+        openAuthModal('login', data.message || 'Sua sessão expirou. Faça login novamente.');
+        return;
+      }
+
+      if (res.status === 403 && data.error === 'LIMIT_REACHED') {
+        if (state.profile) {
+          state.profile.ai_daily_count = FREE_AI_DAILY_LIMIT;
+          state.profile.ai_last_used_date = getBrazilTodayStr();
+        }
+        updateTutorQuotaUI();
+        loadingEl.querySelector('.msg-bubble').innerHTML = `<p>${escapeHtml(data.message || 'Você atingiu o limite diário gratuito.')}</p>`;
+        openProModal('Você atingiu as 3 perguntas gratuitas de hoje no Tutor IA. Assine o PRO para uso ilimitado!');
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.message || `HTTP ${res.status}`);
+      }
+
+      if (data.usage && !data.usage.unlimited && state.profile) {
+        state.profile.ai_daily_count = Number(data.usage.used || 0);
+        state.profile.ai_last_used_date = getBrazilTodayStr();
+        updateTutorQuotaUI();
+        updateAccountModalUI();
+      }
+
       const reply = data.reply || 'Não recebi uma resposta válida agora. Tente novamente.';
       const modeTag = data.mode === 'gemini' ? (data.model ? `Gemini (${data.model})` : 'Gemini') : 'Assistente local';
 
@@ -1623,7 +2005,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       state.chatHistory.push({ role: 'model', text: reply });
       if (state.chatHistory.length > 16) state.chatHistory.splice(0, 2);
     } catch (err) {
-      loadingEl.querySelector('.msg-bubble').innerHTML = `<p>Não foi possível conectar ao servidor <code>/api/tutor</code> agora. Verifique sua conexão ou se a função serverless está rodando.</p>`;
+      loadingEl.querySelector('.msg-bubble').innerHTML = `<p>${escapeHtml(err.message || 'Não foi possível conectar ao Tutor IA agora.')}</p>`;
     } finally {
       state.chatBusy = false;
       $('#btnTutorSend').disabled = false;
@@ -1698,28 +2080,167 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
 
   // ─── Inicialização de Eventos ──────────────────────────────────────────────
   function initCommercialLinks() {
-    const linkM = $('#linkPlanMensal');
-    const linkA = $('#linkPlanAnual');
-    linkM.href = CHECKOUT_URL_MENSAL;
-    linkA.href = CHECKOUT_URL_ANUAL;
-
-    const isPlaceholder =
-      CHECKOUT_URL_MENSAL.includes('checkout.exemplo.com') ||
-      CHECKOUT_URL_ANUAL.includes('checkout.exemplo.com');
-
-    $('#proConfigNotice').classList.toggle('hidden', !isPlaceholder);
-
-    if (isPlaceholder) {
-      [linkM, linkA].forEach((a) => {
-        a.addEventListener('click', (e) => {
+    updateCheckoutLinks();
+    [$('#linkPlanMensal'), $('#linkPlanAnual')].forEach((a) => {
+      a.addEventListener('click', (e) => {
+        if (a.dataset.placeholder === '1') {
           e.preventDefault();
-          showToast('Configure CHECKOUT_URL_MENSAL / CHECKOUT_URL_ANUAL no topo de app.js.');
-        });
+          showToast('Configure CHECKOUT_URL_MENSAL / CHECKOUT_URL_ANUAL na Vercel ou no topo de app.js.');
+        }
       });
-    }
+    });
+  }
+
+  function bindAuthEvents() {
+    // Botão Entrar / Minha Conta no cabeçalho
+    $('#btnAccount').addEventListener('click', () => {
+      if (state.session && state.session.user) {
+        updateAccountModalUI();
+        openModal('modalAccount');
+      } else {
+        openAuthModal('login');
+      }
+    });
+
+    // Botão de ação na barra de cota do Tutor IA
+    $('#btnTutorQuotaAction').addEventListener('click', () => {
+      if ($('#btnTutorQuotaAction').dataset.action === 'upgrade') {
+        openProModal('Assine o VibraSom PRO para perguntas ilimitadas no Tutor IA.');
+      } else {
+        openAuthModal('login');
+      }
+    });
+
+    // Tabs do modal de autenticação
+    $$('[data-auth-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
+    });
+
+    // Login
+    $('#formLogin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.supabaseClient) {
+        setAuthFeedback('Supabase ainda não configurado na Vercel (SUPABASE_URL e SUPABASE_ANON_KEY).', 'error');
+        return;
+      }
+      const btn = $('#btnLoginSubmit');
+      btn.disabled = true;
+      setAuthFeedback('Entrando...', 'info');
+      try {
+        const { error } = await state.supabaseClient.auth.signInWithPassword({
+          email: $('#loginEmail').value.trim(),
+          password: $('#loginPassword').value
+        });
+        if (error) throw error;
+        closeModal('modalAuth');
+        showToast('Bem-vindo ao VibraSom PRO! 👋');
+      } catch (err) {
+        setAuthFeedback(err.message || 'E-mail ou senha inválidos.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Cadastro gratuito
+    $('#formSignup').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.supabaseClient) {
+        setAuthFeedback('Supabase ainda não configurado na Vercel (SUPABASE_URL e SUPABASE_ANON_KEY).', 'error');
+        return;
+      }
+      const btn = $('#btnSignupSubmit');
+      btn.disabled = true;
+      setAuthFeedback('Criando sua conta...', 'info');
+      try {
+        const email = $('#signupEmail').value.trim();
+        const password = $('#signupPassword').value;
+        const fullName = $('#signupName').value.trim();
+        const { data, error } = await state.supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: fullName }
+          }
+        });
+        if (error) throw error;
+        if (data && data.session) {
+          closeModal('modalAuth');
+          showToast('Conta criada com sucesso! 🎉');
+        } else {
+          setAuthFeedback('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.', 'success');
+        }
+      } catch (err) {
+        setAuthFeedback(err.message || 'Não foi possível criar sua conta.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Esqueci minha senha
+    $('#formForgot').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.supabaseClient) {
+        setAuthFeedback('Supabase ainda não configurado na Vercel.', 'error');
+        return;
+      }
+      const btn = $('#btnForgotSubmit');
+      btn.disabled = true;
+      setAuthFeedback('Enviando link de recuperação...', 'info');
+      try {
+        const { error } = await state.supabaseClient.auth.resetPasswordForEmail(
+          $('#forgotEmail').value.trim(),
+          { redirectTo: window.location.origin }
+        );
+        if (error) throw error;
+        setAuthFeedback('Se este e-mail estiver cadastrado, enviamos um link para redefinir sua senha!', 'success');
+      } catch (err) {
+        setAuthFeedback(err.message || 'Não foi possível enviar o e-mail de recuperação.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Definir nova senha após link de recuperação
+    $('#formRecovery').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.supabaseClient) return;
+      const btn = $('#btnRecoverySubmit');
+      btn.disabled = true;
+      try {
+        const { error } = await state.supabaseClient.auth.updateUser({
+          password: $('#recoveryPassword').value
+        });
+        if (error) throw error;
+        closeModal('modalAuth');
+        showToast('Senha atualizada com sucesso!');
+      } catch (err) {
+        setAuthFeedback(err.message || 'Erro ao atualizar a senha.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Ações do modal Minha Conta
+    $('#btnRefreshProfile').addEventListener('click', () => refreshProfile(true));
+    $('#btnAccountUpgrade').addEventListener('click', () => {
+      closeModal('modalAccount');
+      openProModal('Assine o VibraSom PRO para desbloquear todos os recursos!');
+    });
+    $('#btnLogout').addEventListener('click', async () => {
+      if (state.supabaseClient) {
+        await state.supabaseClient.auth.signOut().catch(() => {});
+      }
+      state.session = null;
+      state.profile = null;
+      updatePlanUI();
+      closeModal('modalAccount');
+      showToast('Você saiu da sua conta.');
+    });
   }
 
   function bindEvents() {
+    bindAuthEvents();
+
     // Navegação (desktop + mobile + brand)
     $$('[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -1731,14 +2252,27 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       });
     });
 
-    // Referência 440 / 432 Hz sincronizada entre Analisador e Afinador
-    $$('[data-ref-toggle]').forEach((btn) => {
+    // Referência do Analisador (440 / 432 Hz — gratuita)
+    $$('[data-analyzer-ref]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.referenceHz = Number(btn.dataset.refToggle);
-        $$('[data-ref-toggle]').forEach((b) => b.classList.toggle('active', Number(b.dataset.refToggle) === state.referenceHz));
-        renderTunerStrings();
+        state.analyzerRefHz = Number(btn.dataset.analyzerRef);
+        $$('[data-analyzer-ref]').forEach((b) => b.classList.toggle('active', Number(b.dataset.analyzerRef) === state.analyzerRefHz));
         updateSynthUI();
-        showToast(`Referência alterada para A4 = ${state.referenceHz} Hz`);
+        showToast(`Analisador: referência A4 = ${state.analyzerRefHz} Hz`);
+      });
+    });
+
+    // Referência do Afinador Pro (440 Hz grátis; 432 Hz exclusivo PRO)
+    $$('[data-tuner-ref]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ref = Number(btn.dataset.tunerRef);
+        if (ref === 432 && !requirePro('A afinação em 432 Hz no Afinador Pro é exclusiva do plano PRO.')) {
+          return;
+        }
+        state.tunerRefHz = ref;
+        $$('[data-tuner-ref]').forEach((b) => b.classList.toggle('active', Number(b.dataset.tunerRef) === ref));
+        renderTunerStrings();
+        showToast(`Afinador Pro: referência A4 = ${state.tunerRefHz} Hz`);
       });
     });
 
@@ -1785,10 +2319,14 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     $('#btnExportCsv').addEventListener('click', exportCSV);
     $('#btnExportPdf').addEventListener('click', exportPDF);
 
-    // Síntese (Aba 2)
+    // Síntese (Aba 2 — Binaural Estéreo exclusivo PRO; Tom Puro sem timer gratuito)
     $$('[data-synth-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.synthMode = btn.dataset.synthMode;
+        const nextMode = btn.dataset.synthMode;
+        if (nextMode === 'binaural' && !requirePro('O gerador de Batidas Binaurais Estéreo é exclusivo do plano PRO.')) {
+          return;
+        }
+        state.synthMode = nextMode;
         updateSynthUI();
         if (state.synthPlaying) SynthEngine.startSynth();
       });
@@ -1859,7 +2397,11 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
 
     $$('[data-timer-min]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.timerMinutes = Number(btn.dataset.timerMin);
+        const mins = Number(btn.dataset.timerMin);
+        if (mins > 0 && !requirePro('O Timer de sessão com fade-out automático é exclusivo do plano PRO.')) {
+          return;
+        }
+        state.timerMinutes = mins;
         $$('[data-timer-min]').forEach((b) => b.classList.toggle('active', b === btn));
         if (state.synthPlaying) startSessionTimer();
         else clearSessionTimer();
@@ -1871,10 +2413,14 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       else SynthEngine.startSynth();
     });
 
-    // Afinador Pro (Aba 3)
+    // Afinador Pro (Aba 3 — Cromático 440 Hz gratuito; instrumentos exclusivos PRO)
     $$('[data-tuner-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        state.tunerMode = btn.dataset.tunerMode;
+        const nextMode = btn.dataset.tunerMode;
+        if (nextMode !== 'chromatic' && !requirePro('Os modos de instrumentos com cordas de referência são exclusivos do plano PRO.')) {
+          return;
+        }
+        state.tunerMode = nextMode;
         $$('[data-tuner-mode]').forEach((b) => b.classList.toggle('active', b === btn));
         renderTunerStrings();
       });
@@ -1900,7 +2446,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
 
     // Modais Comerciais & PWA
     $('#btnInstallApp').addEventListener('click', openInstallModal);
-    $('#btnOpenPro').addEventListener('click', () => openModal('modalPro'));
+    $('#btnOpenPro').addEventListener('click', () => openProModal(''));
 
     $('#btnTriggerNativeInstall').addEventListener('click', async () => {
       if (!state.deferredInstallPrompt) return;
@@ -1956,6 +2502,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     renderHistory();
     drawIdleVisualizer();
     bindEvents();
+    updatePlanUI();
+    initSupabaseAndConfig();
     registerServiceWorker();
   }
 

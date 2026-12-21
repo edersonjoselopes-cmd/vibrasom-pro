@@ -60,6 +60,11 @@
       </nav>
 
       <div class="header-actions">
+        <button type="button" id="btnAccount" class="btn-header btn-account" aria-label="Entrar ou Minha Conta">
+          <span id="accountBtnIcon" aria-hidden="true">👤</span>
+          <span id="accountBtnLabel" class="btn-label">Entrar</span>
+          <span id="accountPlanBadge" class="plan-pill hidden">FREE</span>
+        </button>
         <button type="button" id="btnInstallApp" class="btn-header btn-install" aria-label="Instalar aplicativo">
           <span aria-hidden="true">📲</span>
           <span class="btn-label">Instalar App</span>
@@ -83,8 +88,8 @@
         </div>
         <div class="control-row">
           <div class="segmented" role="group" aria-label="Referência de afinação do analisador">
-            <button type="button" class="seg-btn active" data-ref-toggle="440">440 Hz</button>
-            <button type="button" class="seg-btn" data-ref-toggle="432">432 Hz</button>
+            <button type="button" class="seg-btn active" data-analyzer-ref="440">440 Hz</button>
+            <button type="button" class="seg-btn" data-analyzer-ref="432">432 Hz</button>
           </div>
           <button type="button" id="btnAnalyzerMic" class="btn-primary">
             <span class="mic-dot" aria-hidden="true"></span>
@@ -157,7 +162,7 @@
         </div>
         <div class="canvas-wrap">
           <canvas id="analyzerCanvas" width="800" height="320" aria-label="Visualização sonora em tempo real"></canvas>
-          <div id="canvasOverlayHint" class="canvas-hint">Toque em <strong>Ativar Microfone</strong> para visualizar as ondas em tempo real</div>
+          <div id="canvasOverlayHint" class="canvas-hint"><span>Toque em <strong>Ativar Microfone</strong> para visualizar as ondas em tempo real</span></div>
         </div>
       </div>
 
@@ -199,9 +204,9 @@
 
         <div class="export-bar">
           <span class="export-label">Exportar sessão:</span>
-          <button type="button" id="btnExportTxt" class="btn-small">📄 .TXT</button>
-          <button type="button" id="btnExportCsv" class="btn-small">📊 .CSV</button>
-          <button type="button" id="btnExportPdf" class="btn-small">🖨️ PDF</button>
+          <button type="button" id="btnExportTxt" class="btn-small btn-pro-gated" data-pro-feature="exportação">📄 .TXT <span class="pro-lock-tag" data-pro-lock>🔒 PRO</span></button>
+          <button type="button" id="btnExportCsv" class="btn-small btn-pro-gated" data-pro-feature="exportação">📊 .CSV <span class="pro-lock-tag" data-pro-lock>🔒 PRO</span></button>
+          <button type="button" id="btnExportPdf" class="btn-small btn-pro-gated" data-pro-feature="exportação">🖨️ PDF <span class="pro-lock-tag" data-pro-lock>🔒 PRO</span></button>
         </div>
 
         <div class="history-wrap">
@@ -235,7 +240,7 @@
           <p class="panel-desc">Síntese estéreo em Web Audio com controle de volume suave e fade-out automático.</p>
         </div>
         <div class="segmented" role="group" aria-label="Modo de síntese">
-          <button type="button" class="seg-btn active" data-synth-mode="binaural">Binaural Estéreo</button>
+          <button type="button" class="seg-btn active" data-synth-mode="binaural">Binaural Estéreo <span class="pro-lock-tag" data-pro-lock>🔒 PRO</span></button>
           <button type="button" class="seg-btn" data-synth-mode="pure">Tom Puro</button>
         </div>
       </div>
@@ -338,10 +343,10 @@
             </div>
             <div class="timer-btns" role="group" aria-label="Duração do timer">
               <button type="button" class="timer-btn active" data-timer-min="0">Livre</button>
-              <button type="button" class="timer-btn" data-timer-min="5">5 min</button>
-              <button type="button" class="timer-btn" data-timer-min="10">10 min</button>
-              <button type="button" class="timer-btn" data-timer-min="15">15 min</button>
-              <button type="button" class="timer-btn" data-timer-min="30">30 min</button>
+              <button type="button" class="timer-btn" data-timer-min="5">5 min <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+              <button type="button" class="timer-btn" data-timer-min="10">10 min <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+              <button type="button" class="timer-btn" data-timer-min="15">15 min <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+              <button type="button" class="timer-btn" data-timer-min="30">30 min <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
             </div>
           </div>
         </div>
@@ -357,8 +362,8 @@
         </div>
         <div class="control-row">
           <div class="segmented" role="group" aria-label="Referência do afinador">
-            <button type="button" class="seg-btn active" data-ref-toggle="440">440 Hz</button>
-            <button type="button" class="seg-btn" data-ref-toggle="432">432 Hz</button>
+            <button type="button" class="seg-btn active" data-tuner-ref="440">440 Hz</button>
+            <button type="button" id="tunerRef432" class="seg-btn" data-tuner-ref="432">432 Hz <span class="pro-lock-tag" data-pro-lock>🔒 PRO</span></button>
           </div>
           <button type="button" id="btnTunerMic" class="btn-primary">
             <span class="mic-dot" aria-hidden="true"></span>
@@ -373,10 +378,10 @@
       <div class="card tuner-card">
         <div class="mode-pills" role="group" aria-label="Modo de instrumento">
           <button type="button" class="mode-pill active" data-tuner-mode="chromatic">Cromático</button>
-          <button type="button" class="mode-pill" data-tuner-mode="guitar">Violão/Guitarra</button>
-          <button type="button" class="mode-pill" data-tuner-mode="ukulele">Ukulele</button>
-          <button type="button" class="mode-pill" data-tuner-mode="bass">Baixo</button>
-          <button type="button" class="mode-pill" data-tuner-mode="violin">Violino</button>
+          <button type="button" class="mode-pill" data-tuner-mode="guitar">Violão/Guitarra <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+          <button type="button" class="mode-pill" data-tuner-mode="ukulele">Ukulele <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+          <button type="button" class="mode-pill" data-tuner-mode="bass">Baixo <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+          <button type="button" class="mode-pill" data-tuner-mode="violin">Violino <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
         </div>
 
         <!-- Medidor Arco & Agulha SVG -->
@@ -459,8 +464,12 @@
     <section id="tab-tutor" class="tab-panel" role="tabpanel" aria-label="Tutor IA Gemini">
       <div class="panel-header">
         <div>
-          <h1 class="panel-title">Tutor IA <span class="badge-gemini">Gemini 2.5 Flash</span></h1>
+          <h1 class="panel-title">Tutor IA <span class="badge-gemini">Gemini</span></h1>
           <p class="panel-desc">Tire dúvidas sobre frequências, afinação, binaurais e sua última medição do analisador.</p>
+        </div>
+        <div id="tutorQuotaBar" class="quota-bar">
+          <span id="tutorQuotaText">Faça login gratuito • 3 perguntas/dia</span>
+          <button type="button" id="btnTutorQuotaAction" class="btn-small">Entrar</button>
         </div>
       </div>
 
@@ -546,6 +555,7 @@
         <span class="pro-crown" aria-hidden="true">👑</span>
         <h2 id="modalProTitle" class="modal-title">VibraSom PRO</h2>
         <p class="modal-subtitle">Desbloqueie todo o potencial de frequência, afinação de estúdio e terapia sonora ilimitada.</p>
+        <div id="proPaywallReason" class="paywall-reason hidden"></div>
       </div>
 
       <div class="plans-grid">
@@ -583,6 +593,107 @@
     </div>
   </div>
 
+  <!-- ========== MODAL: LOGIN / CADASTRO / RECUPERAÇÃO ========== -->
+  <div id="modalAuth" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalAuthTitle">
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal="modalAuth" aria-label="Fechar modal">✕</button>
+      <div class="modal-icon-wrap">
+        <img src="/icon-192.png" alt="VibraSom PRO" width="52" height="52">
+      </div>
+      <h2 id="modalAuthTitle" class="modal-title">Sua conta VibraSom</h2>
+      <p id="modalAuthSubtitle" class="modal-subtitle">Acesse o Tutor IA gratuito (3/dia) e sincronize sua assinatura PRO.</p>
+
+      <div id="authTabs" class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" data-auth-tab="login" role="tab">Entrar</button>
+        <button type="button" class="auth-tab" data-auth-tab="signup" role="tab">Criar Conta</button>
+        <button type="button" class="auth-tab" data-auth-tab="forgot" role="tab">Esqueci a senha</button>
+      </div>
+
+      <div id="authFeedback" class="auth-feedback hidden" role="alert"></div>
+
+      <!-- Form Login -->
+      <form id="formLogin" class="auth-form">
+        <label class="field-label">E-mail
+          <input type="email" id="loginEmail" required autocomplete="email" placeholder="seu@email.com">
+        </label>
+        <label class="field-label">Senha
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Sua senha">
+        </label>
+        <button type="submit" id="btnLoginSubmit" class="btn-primary btn-full">Entrar</button>
+      </form>
+
+      <!-- Form Cadastro -->
+      <form id="formSignup" class="auth-form hidden">
+        <label class="field-label">Nome completo
+          <input type="text" id="signupName" required autocomplete="name" placeholder="Seu nome">
+        </label>
+        <label class="field-label">E-mail
+          <input type="email" id="signupEmail" required autocomplete="email" placeholder="seu@email.com">
+        </label>
+        <label class="field-label">Senha (mínimo 6 caracteres)
+          <input type="password" id="signupPassword" required minlength="6" autocomplete="new-password" placeholder="Crie uma senha forte">
+        </label>
+        <button type="submit" id="btnSignupSubmit" class="btn-primary btn-full">Criar Conta Gratuita</button>
+        <p class="auth-note">Já comprou o plano PRO com este e-mail? Seu acesso será ativado automaticamente ao criar a conta!</p>
+      </form>
+
+      <!-- Form Recuperar Senha -->
+      <form id="formForgot" class="auth-form hidden">
+        <label class="field-label">E-mail cadastrado
+          <input type="email" id="forgotEmail" required autocomplete="email" placeholder="seu@email.com">
+        </label>
+        <button type="submit" id="btnForgotSubmit" class="btn-primary btn-full">Enviar link de recuperação</button>
+      </form>
+
+      <!-- Form Definir Nova Senha (após link do e-mail) -->
+      <form id="formRecovery" class="auth-form hidden">
+        <label class="field-label">Nova senha (mínimo 6 caracteres)
+          <input type="password" id="recoveryPassword" required minlength="6" autocomplete="new-password" placeholder="Digite sua nova senha">
+        </label>
+        <button type="submit" id="btnRecoverySubmit" class="btn-primary btn-full">Salvar nova senha</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========== MODAL: MINHA CONTA ========== -->
+  <div id="modalAccount" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalAccountTitle">
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal="modalAccount" aria-label="Fechar modal">✕</button>
+      <div class="account-head">
+        <span class="account-avatar" aria-hidden="true">👤</span>
+        <div>
+          <h2 id="modalAccountTitle" class="modal-title" style="text-align:left">Minha Conta</h2>
+          <p id="accountEmail" class="account-email">—</p>
+        </div>
+      </div>
+
+      <div class="account-grid">
+        <div class="account-row">
+          <span>Plano atual</span>
+          <strong id="accountPlanValue" class="plan-pill">FREE</strong>
+        </div>
+        <div class="account-row">
+          <span>Status da assinatura</span>
+          <strong id="accountStatusValue">Inativo</strong>
+        </div>
+        <div class="account-row">
+          <span>Validade</span>
+          <strong id="accountExpiryValue">—</strong>
+        </div>
+        <div class="account-row">
+          <span>Tutor IA hoje</span>
+          <strong id="accountAiUsage" class="tabular-nums">0/3 perguntas</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="margin-top:16px">
+        <button type="button" id="btnAccountUpgrade" class="btn-primary btn-full">👑 Assinar VibraSom PRO</button>
+        <button type="button" id="btnRefreshProfile" class="btn-small btn-full" style="justify-content:center">🔄 Atualizar status da assinatura</button>
+        <button type="button" id="btnLogout" class="btn-small btn-ghost btn-full" style="justify-content:center">🚪 Sair da conta</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ========== RELATÓRIO DE IMPRESSÃO (PDF via @media print) ========== -->
   <section id="printReport" class="print-report" aria-hidden="true">
     <h1>VibraSom PRO — Relatório de Análise Sonora</h1>
@@ -608,6 +719,7 @@
   <!-- Toast de Feedback -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

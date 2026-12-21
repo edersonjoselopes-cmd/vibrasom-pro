@@ -3,9 +3,12 @@
 /**
  * VibraSom PRO — Vercel Serverless Function
  * Endpoint: POST /api/tutor
- * Conecta ao Gemini (gemini-2.5-flash) usando process.env.GEMINI_API_KEY
- * com fallback local amigável em português se a chave não estiver configurada.
+ * Valida usuário autenticado no Supabase (JWT Bearer), aplica cota diária
+ * para contas gratuitas (3 perguntas/dia) e libera uso ilimitado para PRO.
+ * Conecta ao Gemini (fallback automático gemini-2.5-flash -> gemini-3.5-flash-lite).
  */
+
+const FREE_DAILY_LIMIT = 3;
 
 const SOLFEGGIO_INFO = {
   174: 'associada nas práticas tradicionais de terapia sonora ao conforto físico, aterramento e redução de tensão',
@@ -19,11 +22,36 @@ const SOLFEGGIO_INFO = {
   963: 'tradicionalmente chamada de "Frequência da Coroa", usada em meditações profundas de conexão e silêncio mental'
 };
 
+const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+let preferredModel = null;
+
+function getModelCandidates() {
+  const envModel = process.env.GEMINI_MODEL ? process.env.GEMINI_MODEL.trim() : '';
+  const list = [envModel, preferredModel, ...DEFAULT_MODELS].filter(Boolean);
+  return Array.from(new Set(list));
+}
+
+function getAiStudioEndpoint(model) {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+}
+
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Cache-Control', 'no-store');
+}
+
+function getHeader(req, name) {
+  const headers = req.headers || {};
+  const target = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === target) {
+      const val = headers[key];
+      return Array.isArray(val) ? val[0] : String(val || '');
+    }
+  }
+  return '';
 }
 
 function parseBody(req) {
@@ -34,6 +62,123 @@ function parseBody(req) {
   } catch {
     return {};
   }
+}
+
+function getBrazilDateString() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+async function supabaseFetch(baseUrl, serviceKey, pathAndQuery, options = {}) {
+  const url = `${baseUrl.replace(/\/+$/, '')}${pathAndQuery}`;
+  return fetch(url, {
+    ...options,
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    }
+  });
+}
+
+async function getOrCreateProfile(supabaseUrl, serviceRoleKey, user) {
+  const selectFields = 'id,email,plan,subscription_status,plan_cycle,current_period_end,ai_daily_count,ai_last_used_date';
+  const getRes = await supabaseFetch(
+    supabaseUrl,
+    serviceRoleKey,
+    `/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=${selectFields}&limit=1`
+  );
+  if (!getRes.ok) {
+    throw new Error(`Erro ao ler profile: HTTP ${getRes.status}`);
+  }
+  const rows = await getRes.json();
+  if (Array.isArray(rows) && rows.length > 0) return rows[0];
+
+  // Se o usuário se cadastrou antes do trigger existir, cria perfil e verifica pending_subscriptions
+  const email = String(user.email || '').trim().toLowerCase();
+  const fullName = user.user_metadata && typeof user.user_metadata.full_name === 'string'
+    ? user.user_metadata.full_name.trim()
+    : null;
+
+  let pending = null;
+  if (email) {
+    const pendRes = await supabaseFetch(
+      supabaseUrl,
+      serviceRoleKey,
+      `/rest/v1/pending_subscriptions?email=eq.${encodeURIComponent(email)}&limit=1`
+    );
+    if (pendRes.ok) {
+      const pendRows = await pendRes.json();
+      if (Array.isArray(pendRows) && pendRows.length > 0) {
+        pending = pendRows[0];
+      }
+    }
+  }
+
+  const newProfile = pending
+    ? {
+        id: user.id,
+        email,
+        full_name: fullName,
+        plan: 'pro',
+        subscription_status: 'active',
+        plan_cycle: pending.plan_cycle || 'mensal',
+        current_period_end: pending.current_period_end || null,
+        payment_provider: pending.payment_provider || null,
+        ai_daily_count: 0,
+        ai_last_used_date: null
+      }
+    : {
+        id: user.id,
+        email,
+        full_name: fullName,
+        plan: 'free',
+        subscription_status: 'inactive',
+        ai_daily_count: 0,
+        ai_last_used_date: null
+      };
+
+  const insertRes = await supabaseFetch(
+    supabaseUrl,
+    serviceRoleKey,
+    '/rest/v1/profiles?on_conflict=id',
+    {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify(newProfile)
+    }
+  );
+
+  if (insertRes.ok) {
+    const created = await insertRes.json();
+    if (pending) {
+      await supabaseFetch(
+        supabaseUrl,
+        serviceRoleKey,
+        `/rest/v1/pending_subscriptions?email=eq.${encodeURIComponent(email)}`,
+        { method: 'DELETE' }
+      );
+    }
+    if (Array.isArray(created) && created.length > 0) return created[0];
+  }
+  return newProfile;
+}
+
+function isProfileProActive(profile) {
+  if (!profile) return false;
+  if (profile.plan !== 'pro' || profile.subscription_status !== 'active') return false;
+  if (!profile.current_period_end) return true;
+  const endMs = new Date(profile.current_period_end).getTime();
+  return Number.isFinite(endMs) && endMs > Date.now();
 }
 
 function formatMeasurementContext(measurement) {
@@ -90,7 +235,6 @@ function buildLocalFallback(message, measurement, reason) {
     lines.push('');
   }
 
-  // Respostas temáticas
   if (q.includes('432') || q.includes('440')) {
     lines.push('**432 Hz vs 440 Hz na prática**');
     lines.push('- **440 Hz (A4)** é o padrão moderno de afinação desde a norma ISO 16, ideal para tocar com bandas, gravações e instrumentos eletrônicos.');
@@ -139,26 +283,13 @@ function buildLocalFallback(message, measurement, reason) {
   }
 
   const reasonNote = reason === 'missing_key'
-    ? 'Modo local ativo — para respostas completas com **Gemini 2.5 Flash**, configure a variável `GEMINI_API_KEY` na Vercel.'
+    ? 'Modo local ativo — para respostas completas com Gemini, configure a variável `GEMINI_API_KEY` na Vercel.'
     : 'Modo local temporário ativo (não foi possível contatar o Gemini agora).';
 
   lines.push('');
   lines.push(`*ℹ️ ${reasonNote}*`);
 
   return lines.join('\n');
-}
-
-const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
-let preferredModel = null;
-
-function getModelCandidates() {
-  const envModel = process.env.GEMINI_MODEL ? process.env.GEMINI_MODEL.trim() : '';
-  const list = [envModel, preferredModel, ...DEFAULT_MODELS].filter(Boolean);
-  return Array.from(new Set(list));
-}
-
-function getAiStudioEndpoint(model) {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 }
 
 async function callGemini(endpoint, apiKey, payload, signal) {
@@ -210,6 +341,35 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // 1. Exige token Bearer enviado pelo frontend autenticado
+  const authHeader = getHeader(req, 'authorization');
+  if (!/^Bearer\s+/i.test(authHeader)) {
+    res.status(401).json({
+      error: 'UNAUTHORIZED',
+      message: 'Faça login gratuito para usar o Tutor IA (até 3 perguntas por dia no plano gratuito).'
+    });
+    return;
+  }
+  const accessToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!accessToken) {
+    res.status(401).json({
+      error: 'UNAUTHORIZED',
+      message: 'Faça login gratuito para usar o Tutor IA.'
+    });
+    return;
+  }
+
+  // 2. Verifica configuração do Supabase no servidor
+  const supabaseUrl = (process.env.SUPABASE_URL || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!supabaseUrl || !serviceRoleKey) {
+    res.status(503).json({
+      error: 'SUPABASE_NOT_CONFIGURED',
+      message: 'Autenticação Supabase ainda não configurada na Vercel (defina SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY).'
+    });
+    return;
+  }
+
   const body = parseBody(req);
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   const measurement = body.measurement && typeof body.measurement === 'object' ? body.measurement : null;
@@ -220,13 +380,100 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // 3. Valida o JWT do usuário junto ao Supabase Auth
+  let user;
+  try {
+    const userRes = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${accessToken}`
+      }
+    });
+    if (!userRes.ok) {
+      res.status(401).json({
+        error: 'INVALID_TOKEN',
+        message: 'Sessão expirada ou inválida. Faça login novamente.'
+      });
+      return;
+    }
+    user = await userRes.json();
+    if (!user || !user.id) {
+      res.status(401).json({
+        error: 'INVALID_TOKEN',
+        message: 'Sessão expirada ou inválida. Faça login novamente.'
+      });
+      return;
+    }
+  } catch (authErr) {
+    res.status(500).json({
+      error: 'AUTH_CHECK_FAILED',
+      message: 'Não foi possível validar sua sessão agora. Tente novamente.'
+    });
+    return;
+  }
+
+  // 4. Consulta public.profiles e valida assinatura PRO ou cota diária (3/dia)
+  let profile;
+  let isPro = false;
+  let usageInfo = { used: 0, limit: FREE_DAILY_LIMIT, unlimited: false };
+
+  try {
+    profile = await getOrCreateProfile(supabaseUrl, serviceRoleKey, user);
+    isPro = isProfileProActive(profile);
+
+    if (isPro) {
+      usageInfo = { used: 0, limit: null, unlimited: true };
+    } else {
+      const todayStr = getBrazilDateString();
+      const usedToday = profile.ai_last_used_date === todayStr ? Number(profile.ai_daily_count || 0) : 0;
+
+      if (usedToday >= FREE_DAILY_LIMIT) {
+        res.status(403).json({
+          error: 'LIMIT_REACHED',
+          message: 'Você atingiu o limite de 3 perguntas gratuitas hoje. Assine o VibraSom PRO para uso ilimitado.',
+          usage: { used: FREE_DAILY_LIMIT, limit: FREE_DAILY_LIMIT, unlimited: false }
+        });
+        return;
+      }
+
+      const nextCount = usedToday + 1;
+      const patchRes = await supabaseFetch(
+        supabaseUrl,
+        serviceRoleKey,
+        `/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            ai_daily_count: nextCount,
+            ai_last_used_date: todayStr
+          })
+        }
+      );
+      if (!patchRes.ok) {
+        throw new Error(`Falha ao atualizar contador diário: HTTP ${patchRes.status}`);
+      }
+
+      usageInfo = { used: nextCount, limit: FREE_DAILY_LIMIT, unlimited: false };
+    }
+  } catch (profileErr) {
+    console.error('[tutor] Erro de perfil/cota:', profileErr && profileErr.message ? profileErr.message : profileErr);
+    res.status(500).json({
+      error: 'PROFILE_ERROR',
+      message: 'Erro ao verificar sua assinatura/cota no Supabase.'
+    });
+    return;
+  }
+
+  // 5. Responde via Gemini (ou fallback local se GEMINI_API_KEY não estiver definida)
   const rawKey = process.env.GEMINI_API_KEY;
   const apiKey = rawKey ? rawKey.trim() : '';
   if (!apiKey) {
     res.status(200).json({
       reply: buildLocalFallback(message, measurement, 'missing_key'),
       mode: 'fallback',
-      reason: 'missing_key'
+      reason: 'missing_key',
+      usage: usageInfo
     });
     return;
   }
@@ -301,13 +548,15 @@ module.exports = async function handler(req, res) {
     res.status(200).json({
       reply,
       mode: 'gemini',
-      model: usedModel
+      model: usedModel,
+      usage: usageInfo
     });
   } catch (err) {
     res.status(200).json({
       reply: buildLocalFallback(message, measurement, 'api_error'),
       mode: 'fallback',
-      reason: 'api_error'
+      reason: 'api_error',
+      usage: usageInfo
     });
   } finally {
     clearTimeout(timeout);
