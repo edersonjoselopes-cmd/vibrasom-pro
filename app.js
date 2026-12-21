@@ -240,6 +240,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     authReady: false,
     checkoutUrlMensal: CHECKOUT_URL_MENSAL,
     checkoutUrlAnual: CHECKOUT_URL_ANUAL,
+    pendingCheckoutPlan: null,
+    checkoutLoading: false,
 
     // Última medição válida do analisador (enviada automaticamente ao Tutor IA)
     lastMeasurement: null,
@@ -384,20 +386,131 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   }
 
   function updateCheckoutLinks() {
-    const linkM = $('#linkPlanMensal');
-    const linkA = $('#linkPlanAnual');
-    const rawM = state.checkoutUrlMensal || CHECKOUT_URL_MENSAL;
-    const rawA = state.checkoutUrlAnual || CHECKOUT_URL_ANUAL;
+    // Botões de checkout agora chamam POST /api/criar-checkout (Mercado Pago)
+  }
 
-    const isPlaceholder =
-      !rawM || rawM.includes('checkout.exemplo.com') ||
-      !rawA || rawA.includes('checkout.exemplo.com');
+  function setPlanButtonsLoading(loading, activePlan = null) {
+    state.checkoutLoading = loading;
+    const btnM = $('#btnPlanMensal');
+    const btnA = $('#btnPlanAnual');
+    if (btnM) {
+      btnM.disabled = loading;
+      btnM.textContent = loading && activePlan === 'mensal' ? 'Abrindo Mercado Pago...' : 'Assinar Mensal';
+    }
+    if (btnA) {
+      btnA.disabled = loading;
+      btnA.textContent = loading && activePlan === 'anual' ? 'Abrindo Mercado Pago...' : 'Assinar Anual';
+    }
+  }
 
-    linkM.href = getCheckoutUrlWithEmail(rawM);
-    linkA.href = getCheckoutUrlWithEmail(rawA);
-    linkM.dataset.placeholder = isPlaceholder ? '1' : '0';
-    linkA.dataset.placeholder = isPlaceholder ? '1' : '0';
-    $('#proConfigNotice').classList.toggle('hidden', !isPlaceholder);
+  async function startMercadoPagoCheckout(plano) {
+    if (state.checkoutLoading) return;
+
+    if (!state.session || !state.session.access_token) {
+      state.pendingCheckoutPlan = plano;
+      closeModal('modalPro');
+      openAuthModal('login', 'Entre ou crie sua conta gratuita para vincular seu plano PRO e seguir para o Mercado Pago.');
+      return;
+    }
+
+    setPlanButtonsLoading(true, plano);
+    try {
+      const res = await fetch('/api/criar-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${state.session.access_token}`
+        },
+        body: JSON.stringify({ plano })
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (res.status === 401) {
+        state.pendingCheckoutPlan = plano;
+        closeModal('modalPro');
+        openAuthModal('login', data.message || 'Sua sessão expirou. Faça login novamente para continuar.');
+        return;
+      }
+
+      if (!res.ok || !data.checkout_url) {
+        throw new Error(data.message || 'Não foi possível iniciar o checkout do Mercado Pago.');
+      }
+
+      window.location.href = data.checkout_url;
+    } catch (err) {
+      const reasonEl = $('#proPaywallReason');
+      if (reasonEl) {
+        reasonEl.textContent = `⚠️ ${err.message || 'Erro ao gerar pagamento no Mercado Pago.'}`;
+        reasonEl.classList.remove('hidden');
+      }
+      showToast(err.message || 'Erro ao iniciar pagamento.');
+      setPlanButtonsLoading(false);
+    }
+  }
+
+  function showPaymentReturnBanner(kind, text) {
+    const banner = $('#paymentReturnBanner');
+    const txt = $('#paymentReturnText');
+    if (!banner || !txt) return;
+    banner.className = `payment-banner ${kind}`;
+    txt.textContent = text;
+  }
+
+  function handlePaymentReturnParams() {
+    let status = null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      status = params.get('pagamento');
+      if (status) {
+        window.history.replaceState({}, '', window.location.pathname + window.location.hash);
+      }
+    } catch {
+      return;
+    }
+    if (!status) return;
+
+    if (status === 'sucesso') {
+      showPaymentReturnBanner(
+        'success',
+        '🎉 Pagamento recebido! Estamos confirmando e ativando seu plano VibraSom PRO...'
+      );
+      showToast('Pagamento recebido! Sincronizando seu plano PRO...');
+
+      // Recarrega o perfil imediatamente e tenta mais algumas vezes caso o webhook leve alguns segundos
+      let attempts = 0;
+      const poll = async () => {
+        attempts += 1;
+        await refreshProfile(false);
+        if (isProActive()) {
+          showPaymentReturnBanner(
+            'success',
+            '👑 VibraSom PRO ativado com sucesso! Todos os recursos premium já estão liberados.'
+          );
+          showToast('👑 VibraSom PRO ativado!');
+          return;
+        }
+        if (attempts < 5) {
+          setTimeout(poll, 2500);
+        } else {
+          showPaymentReturnBanner(
+            'success',
+            '🎉 Pagamento recebido! Caso o selo PRO ainda não apareça, abra Minha Conta e clique em "Atualizar status da assinatura" em alguns instantes.'
+          );
+        }
+      };
+      setTimeout(poll, 800);
+    } else if (status === 'pendente') {
+      showPaymentReturnBanner(
+        'pending',
+        '⏳ Pagamento pendente! Assim que o Mercado Pago confirmar (ex.: Pix ou análise do cartão), seu acesso PRO será liberado automaticamente.'
+      );
+    } else if (status === 'erro') {
+      showPaymentReturnBanner(
+        'error',
+        'O pagamento não foi concluído. Você pode tentar novamente em Planos PRO quando quiser.'
+      );
+    }
   }
 
   function openProModal(reasonText = '') {
@@ -2080,15 +2193,17 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
 
   // ─── Inicialização de Eventos ──────────────────────────────────────────────
   function initCommercialLinks() {
-    updateCheckoutLinks();
-    [$('#linkPlanMensal'), $('#linkPlanAnual')].forEach((a) => {
-      a.addEventListener('click', (e) => {
-        if (a.dataset.placeholder === '1') {
-          e.preventDefault();
-          showToast('Configure CHECKOUT_URL_MENSAL / CHECKOUT_URL_ANUAL na Vercel ou no topo de app.js.');
-        }
+    $$('[data-checkout-plan]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startMercadoPagoCheckout(btn.dataset.checkoutPlan);
       });
     });
+    const closeBannerBtn = $('#btnClosePaymentBanner');
+    if (closeBannerBtn) {
+      closeBannerBtn.addEventListener('click', () => {
+        $('#paymentReturnBanner').classList.add('hidden');
+      });
+    }
   }
 
   function bindAuthEvents() {
@@ -2127,13 +2242,21 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       btn.disabled = true;
       setAuthFeedback('Entrando...', 'info');
       try {
-        const { error } = await state.supabaseClient.auth.signInWithPassword({
+        const { data: loginData, error } = await state.supabaseClient.auth.signInWithPassword({
           email: $('#loginEmail').value.trim(),
           password: $('#loginPassword').value
         });
         if (error) throw error;
+        state.session = (loginData && loginData.session) || state.session;
         closeModal('modalAuth');
-        showToast('Bem-vindo ao VibraSom PRO! 👋');
+        if (state.pendingCheckoutPlan) {
+          const plan = state.pendingCheckoutPlan;
+          state.pendingCheckoutPlan = null;
+          openProModal('');
+          await startMercadoPagoCheckout(plan);
+        } else {
+          showToast('Bem-vindo ao VibraSom PRO! 👋');
+        }
       } catch (err) {
         setAuthFeedback(err.message || 'E-mail ou senha inválidos.', 'error');
       } finally {
@@ -2164,8 +2287,16 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         });
         if (error) throw error;
         if (data && data.session) {
+          state.session = data.session;
           closeModal('modalAuth');
-          showToast('Conta criada com sucesso! 🎉');
+          if (state.pendingCheckoutPlan) {
+            const plan = state.pendingCheckoutPlan;
+            state.pendingCheckoutPlan = null;
+            openProModal('');
+            await startMercadoPagoCheckout(plan);
+          } else {
+            showToast('Conta criada com sucesso! 🎉');
+          }
         } else {
           setAuthFeedback('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.', 'success');
         }
@@ -2503,7 +2634,9 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     drawIdleVisualizer();
     bindEvents();
     updatePlanUI();
-    initSupabaseAndConfig();
+    initSupabaseAndConfig().then(() => {
+      handlePaymentReturnParams();
+    });
     registerServiceWorker();
   }
 

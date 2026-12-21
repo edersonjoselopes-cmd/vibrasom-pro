@@ -79,6 +79,12 @@
 
   <!-- Main Content -->
   <main class="app-main">
+    <!-- Banner de retorno do Mercado Pago (?pagamento=sucesso|pendente|erro) -->
+    <div id="paymentReturnBanner" class="payment-banner hidden" role="status" aria-live="polite">
+      <span id="paymentReturnText"></span>
+      <button type="button" id="btnClosePaymentBanner" class="btn-small btn-ghost" aria-label="Fechar aviso">✕</button>
+    </div>
+
     <!-- ========== ABA 1: ANALISADOR EM TEMPO REAL ========== -->
     <section id="tab-analyzer" class="tab-panel active" role="tabpanel" aria-label="Analisador em Tempo Real">
       <div class="panel-header">
@@ -569,7 +575,7 @@
             <li>✓ Afinador Pro 432/440 Hz sem anúncios</li>
             <li>✓ Tutor IA Gemini 2.5 Flash prioritário</li>
           </ul>
-          <a id="linkPlanMensal" href="#" target="_blank" rel="noopener noreferrer" class="btn-plan">Assinar Mensal</a>
+          <button type="button" id="btnPlanMensal" data-checkout-plan="mensal" class="btn-plan">Assinar Mensal</button>
         </div>
 
         <div class="plan-card plan-featured">
@@ -583,12 +589,12 @@
             <li>✓ Novos modos de Mandala Cimática</li>
             <li>✓ Suporte prioritário e guia em PDF</li>
           </ul>
-          <a id="linkPlanAnual" href="#" target="_blank" rel="noopener noreferrer" class="btn-plan btn-plan-hot">Assinar Anual</a>
+          <button type="button" id="btnPlanAnual" data-checkout-plan="anual" class="btn-plan btn-plan-hot">Assinar Anual</button>
         </div>
       </div>
 
-      <div id="proConfigNotice" class="config-notice hidden">
-        ℹ️ <strong>Aviso de configuração:</strong> Os links de pagamento ainda estão como exemplo. Atualize as constantes <code>CHECKOUT_URL_MENSAL</code> e <code>CHECKOUT_URL_ANUAL</code> no topo de <code>app.js</code>.
+      <div id="proConfigNotice" class="mp-trust-note">
+        🔒 <strong>Pagamento seguro via Mercado Pago:</strong> Mensal recorrente no cartão (R$ 29,90/mês) ou Anual com Pix e cartão parcelado (R$ 197,00/ano). Liberação automática após confirmação!
       </div>
     </div>
   </div>

@@ -1919,6 +1919,7 @@ input[type="range"]::-moz-range-thumb {
 
 .btn-plan {
   display: block;
+  width: 100%;
   text-align: center;
   text-decoration: none;
   padding: 11px;
@@ -1928,10 +1929,16 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text);
   border: 1px solid var(--border);
   background: rgba(30, 41, 59, 0.9);
+  cursor: pointer;
   transition: all 0.18s ease;
 }
 
-.btn-plan:hover {
+.btn-plan:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.btn-plan:hover:not(:disabled) {
   border-color: var(--cyan);
 }
 
@@ -1939,6 +1946,49 @@ input[type="range"]::-moz-range-thumb {
   border: none;
   color: #090d16;
   background: linear-gradient(135deg, var(--cyan), var(--emerald));
+}
+
+.mp-trust-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  text-align: center;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  color: #a7f3d0;
+}
+
+/* Banner de retorno de pagamento (?pagamento=...) */
+.payment-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+}
+
+.payment-banner.success {
+  background: rgba(16, 185, 129, 0.15);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #d1fae5;
+}
+
+.payment-banner.pending {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fef3c7;
+}
+
+.payment-banner.error {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #ffe4e6;
 }
 
 .config-notice {

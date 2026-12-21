@@ -41,43 +41,47 @@ No painel da Vercel → **Settings → Environment Variables**, configure:
 | `GEMINI_API_KEY` | Recomendada | Chave do Google AI Studio para o Tutor IA (fallback automático `gemini-2.5-flash` → `gemini-3.5-flash-lite`). |
 | `SUPABASE_URL` | Sim | URL pública do projeto Supabase (`https://xxxx.supabase.co`). |
 | `SUPABASE_ANON_KEY` | Sim | Chave pública `anon` do Supabase (retornada por `/api/config`). |
-| `SUPABASE_SERVICE_ROLE_KEY` | Sim | Chave secreta `service_role` (usada apenas em `/api/tutor` e `/api/webhook-pagamento`). |
-| `WEBHOOK_SECRET` | Sim | Token secreto aleatório longo para validar webhooks de pagamento. |
-| `CHECKOUT_URL_MENSAL` | Opcional | URL do checkout do Plano Mensal (se omitida, usa a constante no topo de `app.js`). |
-| `CHECKOUT_URL_ANUAL` | Opcional | URL do checkout do Plano Anual (se omitida, usa a constante no topo de `app.js`). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sim | Chave secreta `service_role` (usada apenas no backend). |
+| `MP_ACCESS_TOKEN` | Sim (pagamentos) | Access Token de produção da sua conta PJ no Mercado Pago Developers. |
+| `APP_URL` | Sim (pagamentos) | URL pública do app (ex.: `https://vibrasom-pro.vercel.app`) usada nos redirects e `notification_url`. |
+| `WEBHOOK_SECRET` | Opcional | Token secreto do webhook genérico (`/api/webhook-pagamento`) para Kiwify / Asaas / Stripe. |
 | `GEMINI_MODEL` | Opcional | Força um modelo Gemini específico (ex.: `gemini-3.5-flash-lite`). |
-
-> **Links de Checkout:** você pode definir `CHECKOUT_URL_MENSAL` e `CHECKOUT_URL_ANUAL` diretamente nas variáveis de ambiente da Vercel **ou** editar as duas constantes no topo do arquivo [`app.js`](./app.js). Quando o usuário estiver logado, o app envia automaticamente `?email=email-do-usuario` para pré-preencher o checkout.
 
 Após salvar ou alterar qualquer variável na Vercel, clique em **Redeploy** (ou faça um `git push`).
 
 ---
 
-## 3. Configurar o Webhook Automático de Pagamento
+## 3. Configurar o Mercado Pago (Checkout + Webhook Oficial)
 
-Cadastre esta **URL exata** na sua plataforma de pagamento (**Kiwify, Mercado Pago, Asaas ou Stripe**):
+O botão **Assinar Mensal** e **Assinar Anual** dentro do app já chama `POST /api/criar-checkout` automaticamente:
+- **Plano Mensal (`R$ 29,90/mês`):** cria assinatura recorrente via `POST /preapproval` (+32 dias a cada autorização).
+- **Plano Anual (`R$ 197,00/ano`):** cria Checkout Pro via `POST /checkout/preferences` aceitando **Pix e Cartão parcelado** (+365 dias após aprovação).
 
+No painel **Mercado Pago Developers → Sua Aplicação → Webhooks**:
+1. Cadastre esta URL de produção:
+   ```text
+   https://vibrasom-pro.vercel.app/api/webhook-mp
+   ```
+2. Ative os eventos:
+   - **Pagamentos** (`payment`)
+   - **Assinaturas** (`subscription_preapproval`)
+3. O endpoint `/api/webhook-mp` **sempre consulta a API oficial do Mercado Pago** com seu `MP_ACCESS_TOKEN` antes de liberar (`authorized` / `approved`) ou revogar (`cancelled` / `paused` / `refunded` / `charged_back`) o acesso no Supabase (`profiles` e `pending_subscriptions`).
+
+### Webhook genérico alternativo (Kiwify / Asaas / Stripe)
+Se também usar outra plataforma, cadastre:
 ```text
-https://SEU-DOMINIO.vercel.app/api/webhook-pagamento?token=SEU_WEBHOOK_SECRET
+https://vibrasom-pro.vercel.app/api/webhook-pagamento?token=SEU_WEBHOOK_SECRET
 ```
-
-*(O endpoint também aceita o token via headers `x-webhook-token`, `x-webhook-secret`, `asaas-access-token`, `x-kiwify-signature` ou `Authorization: Bearer ...`.)*
-
-### Como o webhook funciona
-- **Eventos de aprovação/renovação** (`paid`, `approved`, `order_approved`, `compra_aprovada`, `subscription_renewed`, `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `checkout.session.completed`, `invoice.paid`, etc.):
-  - Ciclo **anual** soma `+365 dias`; ciclo **mensal** soma `+31 dias`.
-  - Se o e-mail já tiver conta em `public.profiles`, ativa imediatamente `plan = 'pro'` e `subscription_status = 'active'`.
-  - Se o comprador ainda **não** tiver criado conta no app, salva em `public.pending_subscriptions` — assim que ele se cadastrar com o mesmo e-mail, o trigger `on_auth_user_created` já libera o plano **PRO** automaticamente!
-- **Eventos de cancelamento / estorno / atraso** (`refunded`, `chargedback`, `canceled`, `subscription_canceled`, `PAYMENT_OVERDUE`, etc.):
-  - Atualiza `public.profiles` para `plan = 'free'` e `subscription_status = 'canceled'` (ou `'past_due'`).
 
 ---
 
 ## 4. Endpoints da API (Vercel Serverless)
 
-- `GET /api/config` — retorna `supabaseUrl`, `supabaseAnonKey`, `checkoutUrlMensal`, `checkoutUrlAnual` (somente dados públicos).
+- `GET /api/config` — retorna `supabaseUrl` e `supabaseAnonKey` (somente dados públicos).
+- `POST /api/criar-checkout` — exige JWT Bearer do Supabase e gera o `init_point` oficial do Mercado Pago.
+- `POST /api/webhook-mp` — recebe notificações oficiais do Mercado Pago (`payment` e `subscription_preapproval`) e atualiza o Supabase.
 - `POST /api/tutor` — valida JWT Bearer no Supabase, controla cota diária (3/dia para `FREE`, ilimitado para `PRO`) e chama o Gemini.
-- `POST /api/webhook-pagamento` — recebe notificações de pagamento e libera/revoga assinaturas no Supabase.
+- `POST /api/webhook-pagamento` — webhook genérico alternativo (Kiwify / Mercado Pago / Asaas / Stripe).
 
 ---
 
