@@ -110,6 +110,17 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: '1º F#', note: 'F#4', midi: 66 }
       ]
     },
+    viola_nordestina: {
+      label: 'Viola Nordestina',
+      family: 'strings',
+      strings: [
+        { label: '5º A', note: 'A2', midi: 45, sub: 'Repente' },
+        { label: '4º D', note: 'D3', midi: 50 },
+        { label: '3º G', note: 'G3', midi: 55 },
+        { label: '2º B', note: 'B3', midi: 59 },
+        { label: '1º E', note: 'E4', midi: 64 }
+      ]
+    },
     ukulele: {
       label: 'Ukulele',
       family: 'strings',
@@ -278,6 +289,33 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: 'G4', note: 'G4', midi: 67 },
         { label: 'C5', note: 'C5', midi: 72 },
         { label: 'E5', note: 'E5', midi: 76 },
+        { label: 'G5', note: 'G5', midi: 79 }
+      ]
+    },
+    acordeon: {
+      label: 'Acordeon (Palhetas)',
+      family: 'winds',
+      strings: [
+        { label: 'F3', note: 'F3', midi: 53 },
+        { label: 'A3', note: 'A3', midi: 57 },
+        { label: 'C4', note: 'C4', midi: 60 },
+        { label: 'F4', note: 'F4', midi: 65 },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Ref.' },
+        { label: 'C5', note: 'C5', midi: 72 },
+        { label: 'A5', note: 'A5', midi: 81 }
+      ]
+    },
+    sanfona: {
+      label: 'Sanfona 8 Baixos',
+      family: 'winds',
+      strings: [
+        { label: 'G3', note: 'G3', midi: 55, sub: 'Baixo' },
+        { label: 'D4', note: 'D4', midi: 62 },
+        { label: 'G4', note: 'G4', midi: 67, sub: 'Sol' },
+        { label: 'A4', note: 'A4', midi: 69 },
+        { label: 'B4', note: 'B4', midi: 71 },
+        { label: 'C5', note: 'C5', midi: 72 },
+        { label: 'D5', note: 'D5', midi: 74 },
         { label: 'G5', note: 'G5', midi: 79 }
       ]
     },
