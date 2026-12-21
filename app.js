@@ -1615,7 +1615,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const reply = data.reply || 'Não recebi uma resposta válida agora. Tente novamente.';
-      const modeTag = data.mode === 'gemini' ? 'Gemini 2.5 Flash' : 'Assistente local';
+      const modeTag = data.mode === 'gemini' ? (data.model ? `Gemini (${data.model})` : 'Gemini') : 'Assistente local';
 
       loadingEl.querySelector('.msg-bubble').innerHTML = `${formatBotMarkdownSafe(reply)}<span class="msg-meta">${escapeHtml(modeTag)}</span>`;
 

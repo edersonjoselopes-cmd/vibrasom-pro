@@ -148,6 +148,55 @@ function buildLocalFallback(message, measurement, reason) {
   return lines.join('\n');
 }
 
+const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+let preferredModel = null;
+
+function getModelCandidates() {
+  const envModel = process.env.GEMINI_MODEL ? process.env.GEMINI_MODEL.trim() : '';
+  const list = [envModel, preferredModel, ...DEFAULT_MODELS].filter(Boolean);
+  return Array.from(new Set(list));
+}
+
+function getAiStudioEndpoint(model) {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+}
+
+async function callGemini(endpoint, apiKey, payload, signal) {
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
+    signal,
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) {
+    const err = new Error(`Gemini HTTP ${response.status}`);
+    err.status = response.status;
+    throw err;
+  }
+
+  const data = await response.json();
+  const parts = data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    Array.isArray(data.candidates[0].content.parts)
+    ? data.candidates[0].content.parts
+    : [];
+
+  const reply = parts.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join('').trim();
+  if (!reply) {
+    const err = new Error('Resposta vazia do Gemini');
+    err.status = 502;
+    throw err;
+  }
+
+  return reply;
+}
+
 module.exports = async function handler(req, res) {
   setCorsHeaders(res);
 
@@ -171,8 +220,9 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || !apiKey.trim()) {
+  const rawKey = process.env.GEMINI_API_KEY;
+  const apiKey = rawKey ? rawKey.trim() : '';
+  if (!apiKey) {
     res.status(200).json({
       reply: buildLocalFallback(message, measurement, 'missing_key'),
       mode: 'fallback',
@@ -211,49 +261,47 @@ module.exports = async function handler(req, res) {
     parts: [{ text: userText }]
   });
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+  const payload = {
+    systemInstruction: {
+      parts: [{ text: systemPrompt }]
+    },
+    contents,
+    generationConfig: {
+      temperature: 0.65,
+      maxOutputTokens: 700
+    }
+  };
+
+  const models = getModelCandidates();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: systemPrompt }]
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.65,
-          maxOutputTokens: 700
-        }
-      })
-    });
+    let reply = null;
+    let usedModel = null;
 
-    if (!response.ok) {
-      throw new Error(`Gemini HTTP ${response.status}`);
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+      try {
+        reply = await callGemini(getAiStudioEndpoint(model), apiKey, payload, controller.signal);
+        usedModel = model;
+        preferredModel = model;
+        break;
+      } catch (err) {
+        const isLast = i === models.length - 1;
+        const canRetryNext = !isLast && (err.status === 400 || err.status === 404);
+        if (!canRetryNext) throw err;
+      }
     }
 
-    const data = await response.json();
-    const parts = data &&
-      data.candidates &&
-      data.candidates[0] &&
-      data.candidates[0].content &&
-      Array.isArray(data.candidates[0].content.parts)
-      ? data.candidates[0].content.parts
-      : [];
-
-    const reply = parts.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join('').trim();
     if (!reply) {
-      throw new Error('Resposta vazia do Gemini');
+      throw new Error('Nenhum modelo Gemini respondeu');
     }
 
     res.status(200).json({
       reply,
       mode: 'gemini',
-      model: 'gemini-2.5-flash'
+      model: usedModel
     });
   } catch (err) {
     res.status(200).json({
