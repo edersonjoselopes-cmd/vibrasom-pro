@@ -33,11 +33,15 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     gamma: { name: 'Gamma', desc: 'Clareza Intensa', carrier: 250, beat: 40.0 }
   };
 
-  // Frequências base em A4 = 440 Hz (escalonadas dinamicamente para 432 Hz)
+  // 4 Famílias + 33 instrumentos (frequências base em A4 = 440 Hz, escalonadas para 432 Hz)
+  // Sopros transpositores exibem nota real (Concert Pitch) e indicação da nota escrita.
   const TUNER_MODES = {
-    chromatic: { label: 'Cromático', strings: [] },
+    chromatic: { label: 'Cromático', family: 'chromatic', strings: [] },
+
+    // ── Cordas (14) ──────────────────────────────────────────────────────────
     guitar: {
       label: 'Violão/Guitarra',
+      family: 'strings',
       strings: [
         { label: '6ª E', note: 'E2', midi: 40 },
         { label: '5ª A', note: 'A2', midi: 45 },
@@ -49,6 +53,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     guitar7: {
       label: 'Violão 7 Cordas',
+      family: 'strings',
       strings: [
         { label: '7ª C', note: 'C2', midi: 36 },
         { label: '6ª E', note: 'E2', midi: 40 },
@@ -59,8 +64,22 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: '1ª E', note: 'E4', midi: 64 }
       ]
     },
+    guitar7_metal: {
+      label: 'Guitarra 7 Cordas',
+      family: 'strings',
+      strings: [
+        { label: '7ª B', note: 'B1', midi: 35 },
+        { label: '6ª E', note: 'E2', midi: 40 },
+        { label: '5ª A', note: 'A2', midi: 45 },
+        { label: '4ª D', note: 'D3', midi: 50 },
+        { label: '3ª G', note: 'G3', midi: 55 },
+        { label: '2ª B', note: 'B3', midi: 59 },
+        { label: '1ª E', note: 'E4', midi: 64 }
+      ]
+    },
     dropd: {
       label: 'Guitarra Drop D',
+      family: 'strings',
       strings: [
         { label: '6ª D', note: 'D2', midi: 38 },
         { label: '5ª A', note: 'A2', midi: 45 },
@@ -72,6 +91,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     cavaquinho: {
       label: 'Cavaquinho',
+      family: 'strings',
       strings: [
         { label: '4ª D', note: 'D4', midi: 62 },
         { label: '3ª G', note: 'G4', midi: 67 },
@@ -80,9 +100,10 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       ]
     },
     viola_caipira: {
-      label: 'Viola Caipira (Cebolão Ré)',
+      label: 'Viola Caipira',
+      family: 'strings',
       strings: [
-        { label: '5º D', note: 'D3', midi: 50 },
+        { label: '5º D', note: 'D3', midi: 50, sub: 'Cebolão' },
         { label: '4º F#', note: 'F#3', midi: 54 },
         { label: '3º A', note: 'A3', midi: 57 },
         { label: '2º D', note: 'D4', midi: 62 },
@@ -91,6 +112,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     ukulele: {
       label: 'Ukulele',
+      family: 'strings',
       strings: [
         { label: '4ª G', note: 'G4', midi: 67 },
         { label: '3ª C', note: 'C4', midi: 60 },
@@ -99,7 +121,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       ]
     },
     bass: {
-      label: 'Baixo 4 Cordas',
+      label: 'Baixo 4C',
+      family: 'strings',
       strings: [
         { label: '4ª E', note: 'E1', midi: 28 },
         { label: '3ª A', note: 'A1', midi: 33 },
@@ -108,7 +131,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       ]
     },
     bass5: {
-      label: 'Baixo 5 Cordas',
+      label: 'Baixo 5C',
+      family: 'strings',
       strings: [
         { label: '5ª B', note: 'B0', midi: 23 },
         { label: '4ª E', note: 'E1', midi: 28 },
@@ -119,6 +143,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     violin: {
       label: 'Violino',
+      family: 'strings',
       strings: [
         { label: '4ª G', note: 'G3', midi: 55 },
         { label: '3ª D', note: 'D4', midi: 62 },
@@ -128,6 +153,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     viola: {
       label: 'Viola de Arco',
+      family: 'strings',
       strings: [
         { label: '4ª C', note: 'C3', midi: 48 },
         { label: '3ª G', note: 'G3', midi: 55 },
@@ -137,6 +163,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     cello: {
       label: 'Violoncelo',
+      family: 'strings',
       strings: [
         { label: '4ª C', note: 'C2', midi: 36 },
         { label: '3ª G', note: 'G2', midi: 43 },
@@ -146,6 +173,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     },
     bandolim: {
       label: 'Bandolim',
+      family: 'strings',
       strings: [
         { label: '4º G', note: 'G3', midi: 55 },
         { label: '3º D', note: 'D4', midi: 62 },
@@ -153,8 +181,170 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: '1º E', note: 'E5', midi: 76 }
       ]
     },
+    harp: {
+      label: 'Harpa Celta (C)',
+      family: 'strings',
+      strings: [
+        { label: 'C3', note: 'C3', midi: 48 },
+        { label: 'D3', note: 'D3', midi: 50 },
+        { label: 'E3', note: 'E3', midi: 52 },
+        { label: 'F3', note: 'F3', midi: 53 },
+        { label: 'G3', note: 'G3', midi: 55 },
+        { label: 'A3', note: 'A3', midi: 57 },
+        { label: 'B3', note: 'B3', midi: 59 },
+        { label: 'C4', note: 'C4', midi: 60 }
+      ]
+    },
+
+    // ── Sopro (8 — aferição em Concert Pitch) ────────────────────────────────
+    flute: {
+      label: 'Flauta Transversal',
+      family: 'winds',
+      strings: [
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Ref.' },
+        { label: 'B4', note: 'B4', midi: 71 },
+        { label: 'C5', note: 'C5', midi: 72 },
+        { label: 'D5', note: 'D5', midi: 74 },
+        { label: 'A5', note: 'A5', midi: 81, sub: 'Oitava' }
+      ]
+    },
+    clarinet: {
+      label: 'Clarinete (Bb)',
+      family: 'winds',
+      strings: [
+        { label: 'Bb3', note: 'A#3', midi: 58, sub: 'Dó escr.' },
+        { label: 'F4', note: 'F4', midi: 65, sub: 'Sol escr.' },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Ref.' },
+        { label: 'Bb4', note: 'A#4', midi: 70, sub: 'Dó ag.' }
+      ]
+    },
+    sax_alto: {
+      label: 'Sax Alto (Eb)',
+      family: 'winds',
+      strings: [
+        { label: 'Eb4', note: 'D#4', midi: 63, sub: 'Dó escr.' },
+        { label: 'F#4', note: 'F#4', midi: 66, sub: 'Ré# escr.' },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Fá# escr.' },
+        { label: 'Bb4', note: 'A#4', midi: 70, sub: 'Sol escr.' }
+      ]
+    },
+    sax_tenor: {
+      label: 'Sax Tenor (Bb)',
+      family: 'winds',
+      strings: [
+        { label: 'Bb3', note: 'A#3', midi: 58, sub: 'Dó escr.' },
+        { label: 'F4', note: 'F4', midi: 65, sub: 'Sol escr.' },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Si escr.' },
+        { label: 'Bb4', note: 'A#4', midi: 70, sub: 'Dó ag.' }
+      ]
+    },
+    trumpet: {
+      label: 'Trompete (Bb)',
+      family: 'winds',
+      strings: [
+        { label: 'Bb3', note: 'A#3', midi: 58, sub: 'Dó escr.' },
+        { label: 'F4', note: 'F4', midi: 65, sub: 'Sol escr.' },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Ref.' },
+        { label: 'Bb4', note: 'A#4', midi: 70, sub: 'Dó ag.' }
+      ]
+    },
+    trombone: {
+      label: 'Trombone (C)',
+      family: 'winds',
+      strings: [
+        { label: 'Bb2', note: 'A#2', midi: 46 },
+        { label: 'F3', note: 'F3', midi: 53 },
+        { label: 'A3', note: 'A3', midi: 57, sub: 'Ref.' },
+        { label: 'Bb3', note: 'A#3', midi: 58 },
+        { label: 'D4', note: 'D4', midi: 62 }
+      ]
+    },
+    horn: {
+      label: 'Trompa (F)',
+      family: 'winds',
+      strings: [
+        { label: 'F3', note: 'F3', midi: 53, sub: 'Dó escr.' },
+        { label: 'Bb3', note: 'A#3', midi: 58, sub: 'Fá escr.' },
+        { label: 'F4', note: 'F4', midi: 65, sub: 'Dó ag.' },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Ref.' }
+      ]
+    },
+    harmonica: {
+      label: 'Gaita Diatônica (C)',
+      family: 'winds',
+      strings: [
+        { label: 'C4', note: 'C4', midi: 60 },
+        { label: 'E4', note: 'E4', midi: 64 },
+        { label: 'G4', note: 'G4', midi: 67 },
+        { label: 'C5', note: 'C5', midi: 72 },
+        { label: 'E5', note: 'E5', midi: 76 },
+        { label: 'G5', note: 'G5', midi: 79 }
+      ]
+    },
+
+    // ── Percussão & Terapia (7) ──────────────────────────────────────────────
+    drums: {
+      label: 'Bateria (Peles)',
+      family: 'percussion',
+      strings: [
+        { label: 'A1', note: 'A1', midi: 33, sub: 'Bumbo' },
+        { label: 'E2', note: 'E2', midi: 40, sub: 'Surdo 16"' },
+        { label: 'A2', note: 'A2', midi: 45, sub: 'Tom 12"' },
+        { label: 'D3', note: 'D3', midi: 50, sub: 'Tom 10"' },
+        { label: 'A3', note: 'A3', midi: 57, sub: 'Caixa 14"' }
+      ]
+    },
+    timpani: {
+      label: 'Tímpanos',
+      family: 'percussion',
+      strings: [
+        { label: 'F2', note: 'F2', midi: 41, sub: '32"' },
+        { label: 'Bb2', note: 'A#2', midi: 46, sub: '29"' },
+        { label: 'C3', note: 'C3', midi: 48, sub: '26"' },
+        { label: 'F3', note: 'F3', midi: 53, sub: '23"' }
+      ]
+    },
+    congas: {
+      label: 'Congas / Atabaque',
+      family: 'percussion',
+      strings: [
+        { label: 'G2', note: 'G2', midi: 43, sub: 'Tumba' },
+        { label: 'C3', note: 'C3', midi: 48, sub: 'Conga' },
+        { label: 'E3', note: 'E3', midi: 52, sub: 'Quinto' }
+      ]
+    },
+    handpan: {
+      label: 'Handpan (D Kurd)',
+      family: 'percussion',
+      strings: [
+        { label: 'D3', note: 'D3', midi: 50, sub: 'Ding' },
+        { label: 'A3', note: 'A3', midi: 57 },
+        { label: 'Bb3', note: 'A#3', midi: 58 },
+        { label: 'C4', note: 'C4', midi: 60 },
+        { label: 'D4', note: 'D4', midi: 62 },
+        { label: 'E4', note: 'E4', midi: 64 },
+        { label: 'F4', note: 'F4', midi: 65 },
+        { label: 'G4', note: 'G4', midi: 67 },
+        { label: 'A4', note: 'A4', midi: 69 }
+      ]
+    },
+    marimba: {
+      label: 'Marimba / Xilofone',
+      family: 'percussion',
+      strings: [
+        { label: 'C4', note: 'C4', midi: 60 },
+        { label: 'D4', note: 'D4', midi: 62 },
+        { label: 'E4', note: 'E4', midi: 64 },
+        { label: 'F4', note: 'F4', midi: 65 },
+        { label: 'G4', note: 'G4', midi: 67 },
+        { label: 'A4', note: 'A4', midi: 69 },
+        { label: 'B4', note: 'B4', midi: 71 },
+        { label: 'C5', note: 'C5', midi: 72 }
+      ]
+    },
     bowls: {
-      label: 'Tigelas Tibetanas (Chakras)',
+      label: 'Tigelas Tibetanas',
+      family: 'percussion',
       strings: [
         { label: 'C4', note: 'C4', midi: 60, sub: 'Raiz' },
         { label: 'D4', note: 'D4', midi: 62, sub: 'Sacral' },
@@ -166,7 +356,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       ]
     },
     kalimba: {
-      label: 'Kalimba (Dó Maior)',
+      label: 'Kalimba (C)',
+      family: 'percussion',
       strings: [
         { label: 'C4', note: 'C4', midi: 60 },
         { label: 'D4', note: 'D4', midi: 62 },
@@ -176,6 +367,57 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: 'A4', note: 'A4', midi: 69 },
         { label: 'B4', note: 'B4', midi: 71 },
         { label: 'C5', note: 'C5', midi: 72 }
+      ]
+    },
+
+    // ── Eletrofones (4) ──────────────────────────────────────────────────────
+    keyboard: {
+      label: 'Teclado / Piano',
+      family: 'electrophones',
+      strings: [
+        { label: 'C2', note: 'C2', midi: 36 },
+        { label: 'C3', note: 'C3', midi: 48 },
+        { label: 'A3', note: 'A3', midi: 57 },
+        { label: 'C4', note: 'C4', midi: 60, sub: 'Central' },
+        { label: 'A4', note: 'A4', midi: 69, sub: 'Ref.' },
+        { label: 'C5', note: 'C5', midi: 72 },
+        { label: 'C6', note: 'C6', midi: 84 }
+      ]
+    },
+    synth_vco: {
+      label: 'Sintetizador VCO',
+      family: 'electrophones',
+      strings: [
+        { label: 'A1', note: 'A1', midi: 33, sub: '55 Hz' },
+        { label: 'A2', note: 'A2', midi: 45, sub: '110 Hz' },
+        { label: 'A3', note: 'A3', midi: 57, sub: '220 Hz' },
+        { label: 'A4', note: 'A4', midi: 69, sub: '440 Hz' },
+        { label: 'A5', note: 'A5', midi: 81, sub: '880 Hz' }
+      ]
+    },
+    sub808: {
+      label: 'Sub-Bass / 808',
+      family: 'electrophones',
+      strings: [
+        { label: 'C1', note: 'C1', midi: 24 },
+        { label: 'D1', note: 'D1', midi: 26 },
+        { label: 'E1', note: 'E1', midi: 28 },
+        { label: 'F1', note: 'F1', midi: 29 },
+        { label: 'G1', note: 'G1', midi: 31 },
+        { label: 'A1', note: 'A1', midi: 33 }
+      ]
+    },
+    theremin: {
+      label: 'Theremin',
+      family: 'electrophones',
+      strings: [
+        { label: 'C3', note: 'C3', midi: 48 },
+        { label: 'G3', note: 'G3', midi: 55 },
+        { label: 'C4', note: 'C4', midi: 60 },
+        { label: 'E4', note: 'E4', midi: 64 },
+        { label: 'G4', note: 'G4', midi: 67 },
+        { label: 'C5', note: 'C5', midi: 72 },
+        { label: 'A5', note: 'A5', midi: 81 }
       ]
     }
   };
@@ -333,6 +575,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
     analyzerRefHz: 440,
     tunerRefHz: 440,
     vizMode: 'spectrum',
+    tunerFamily: 'chromatic',
     tunerMode: 'chromatic',
     learnFilter: 'all',
 
@@ -675,7 +918,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       }
       if (state.tunerMode !== 'chromatic') {
         state.tunerMode = 'chromatic';
-        $$('[data-tuner-mode]').forEach((b) => b.classList.toggle('active', b.dataset.tunerMode === 'chromatic'));
+        state.tunerFamily = 'chromatic';
+        renderTunerFamilyPills();
         renderTunerStrings();
       }
     }
@@ -1758,7 +2002,8 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       osc2.frequency.setValueAtTime(freq * 2, now);
 
       const g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.18, now);
+      // Reforça a 2ª harmônica em sub-graves (< 85 Hz) para ficar audível no alto-falante do celular
+      g2.gain.setValueAtTime(freq < 85 ? 0.38 : 0.18, now);
 
       g.gain.setValueAtTime(0.0001, now);
       g.gain.linearRampToValueAtTime(0.28, now + 0.025);
@@ -1875,6 +2120,41 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   }
 
   // ─── UI: Aba 3 Afinador Pro ────────────────────────────────────────────────
+  function renderTunerFamilyPills() {
+    $$('[data-tuner-family]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tunerFamily === state.tunerFamily);
+    });
+
+    const container = $('#tunerModePills');
+    if (!container) return;
+
+    if (state.tunerFamily === 'chromatic') {
+      container.classList.add('hidden');
+      container.innerHTML = '';
+      return;
+    }
+
+    const entries = Object.entries(TUNER_MODES).filter(([, m]) => m.family === state.tunerFamily);
+    container.classList.remove('hidden');
+    container.innerHTML = entries.map(([key, m]) => `
+      <button type="button" class="mode-pill ${state.tunerMode === key ? 'active' : ''}" data-tuner-mode="${key}">
+        ${escapeHtml(m.label)} <span class="pro-lock-dot" data-pro-lock>🔒</span>
+      </button>
+    `).join('');
+
+    $$('[data-tuner-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.tunerMode;
+        if (nextMode !== 'chromatic' && !requirePro('Os modos de instrumentos com notas/cordas de referência são exclusivos do plano PRO.')) {
+          return;
+        }
+        state.tunerMode = nextMode;
+        $$('[data-tuner-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderTunerStrings();
+      });
+    });
+  }
+
   function renderTunerStrings() {
     const mode = TUNER_MODES[state.tunerMode];
     const section = $('#stringsSection');
@@ -2650,16 +2930,16 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       else SynthEngine.startSynth();
     });
 
-    // Afinador Pro (Aba 3 — Cromático 440 Hz gratuito; instrumentos exclusivos PRO)
-    $$('[data-tuner-mode]').forEach((btn) => {
+    // Afinador Pro (Aba 3 — famílias organizadas; Cromático 440 Hz grátis)
+    $$('[data-tuner-family]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const nextMode = btn.dataset.tunerMode;
-        if (nextMode !== 'chromatic' && !requirePro('Os modos de instrumentos com cordas de referência são exclusivos do plano PRO.')) {
-          return;
+        const fam = btn.dataset.tunerFamily;
+        state.tunerFamily = fam;
+        if (fam === 'chromatic') {
+          state.tunerMode = 'chromatic';
+          renderTunerStrings();
         }
-        state.tunerMode = nextMode;
-        $$('[data-tuner-mode]').forEach((b) => b.classList.toggle('active', b === btn));
-        renderTunerStrings();
+        renderTunerFamilyPills();
       });
     });
 
@@ -2733,6 +3013,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
   function init() {
     initCommercialLinks();
     renderPurePresetChips();
+    renderTunerFamilyPills();
     renderTunerStrings();
     renderLearnCards();
     updateSynthUI();

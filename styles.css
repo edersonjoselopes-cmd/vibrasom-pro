@@ -1292,6 +1292,46 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* ===== ABA 3: AFINADOR PRO ===== */
+.family-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 14px;
+  background: rgba(9, 13, 22, 0.72);
+  border: 1px solid var(--border);
+  width: 100%;
+  max-width: 720px;
+}
+
+.family-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.family-btn:hover {
+  color: var(--text);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.family-btn.active {
+  color: #090d16;
+  background: linear-gradient(135deg, var(--cyan), var(--violet));
+  box-shadow: 0 3px 14px rgba(34, 211, 238, 0.24);
+}
+
 .mode-pills, .filter-pills {
   display: flex;
   flex-wrap: wrap;

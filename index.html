@@ -382,23 +382,14 @@
       <div id="tunerDiagPlaceholder"></div>
 
       <div class="card tuner-card">
-        <div class="mode-pills" role="group" aria-label="Modo de instrumento">
-          <button type="button" class="mode-pill active" data-tuner-mode="chromatic">Cromático</button>
-          <button type="button" class="mode-pill" data-tuner-mode="guitar">Violão/Guitarra <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="guitar7">Violão 7 Cordas <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="dropd">Drop D <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="cavaquinho">Cavaquinho <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="viola_caipira">Viola Caipira <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="ukulele">Ukulele <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="bass">Baixo 4C <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="bass5">Baixo 5C <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="violin">Violino <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="viola">Viola de Arco <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="cello">Violoncelo <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="bandolim">Bandolim <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="bowls">Tigelas Tibetanas <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
-          <button type="button" class="mode-pill" data-tuner-mode="kalimba">Kalimba <span class="pro-lock-dot" data-pro-lock>🔒</span></button>
+        <div id="tunerFamilyBar" class="family-tabs" role="tablist" aria-label="Famílias de instrumentos">
+          <button type="button" class="family-btn active" data-tuner-family="chromatic" role="tab">Cromático</button>
+          <button type="button" class="family-btn" data-tuner-family="strings" role="tab">🎸 Cordas</button>
+          <button type="button" class="family-btn" data-tuner-family="winds" role="tab">🎺 Sopro</button>
+          <button type="button" class="family-btn" data-tuner-family="percussion" role="tab">🥁 Percussão</button>
+          <button type="button" class="family-btn" data-tuner-family="electrophones" role="tab">🎹 Eletrofones</button>
         </div>
+        <div id="tunerModePills" class="mode-pills hidden" role="group" aria-label="Instrumentos da família selecionada"></div>
 
         <!-- Medidor Arco & Agulha SVG -->
         <div class="gauge-wrap">
