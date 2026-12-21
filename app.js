@@ -47,6 +47,48 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: '1ª E', note: 'E4', midi: 64 }
       ]
     },
+    guitar7: {
+      label: 'Violão 7 Cordas',
+      strings: [
+        { label: '7ª C', note: 'C2', midi: 36 },
+        { label: '6ª E', note: 'E2', midi: 40 },
+        { label: '5ª A', note: 'A2', midi: 45 },
+        { label: '4ª D', note: 'D3', midi: 50 },
+        { label: '3ª G', note: 'G3', midi: 55 },
+        { label: '2ª B', note: 'B3', midi: 59 },
+        { label: '1ª E', note: 'E4', midi: 64 }
+      ]
+    },
+    dropd: {
+      label: 'Guitarra Drop D',
+      strings: [
+        { label: '6ª D', note: 'D2', midi: 38 },
+        { label: '5ª A', note: 'A2', midi: 45 },
+        { label: '4ª D', note: 'D3', midi: 50 },
+        { label: '3ª G', note: 'G3', midi: 55 },
+        { label: '2ª B', note: 'B3', midi: 59 },
+        { label: '1ª E', note: 'E4', midi: 64 }
+      ]
+    },
+    cavaquinho: {
+      label: 'Cavaquinho',
+      strings: [
+        { label: '4ª D', note: 'D4', midi: 62 },
+        { label: '3ª G', note: 'G4', midi: 67 },
+        { label: '2ª B', note: 'B4', midi: 71 },
+        { label: '1ª D', note: 'D5', midi: 74 }
+      ]
+    },
+    viola_caipira: {
+      label: 'Viola Caipira (Cebolão Ré)',
+      strings: [
+        { label: '5º D', note: 'D3', midi: 50 },
+        { label: '4º F#', note: 'F#3', midi: 54 },
+        { label: '3º A', note: 'A3', midi: 57 },
+        { label: '2º D', note: 'D4', midi: 62 },
+        { label: '1º F#', note: 'F#4', midi: 66 }
+      ]
+    },
     ukulele: {
       label: 'Ukulele',
       strings: [
@@ -57,8 +99,18 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       ]
     },
     bass: {
-      label: 'Baixo',
+      label: 'Baixo 4 Cordas',
       strings: [
+        { label: '4ª E', note: 'E1', midi: 28 },
+        { label: '3ª A', note: 'A1', midi: 33 },
+        { label: '2ª D', note: 'D2', midi: 38 },
+        { label: '1ª G', note: 'G2', midi: 43 }
+      ]
+    },
+    bass5: {
+      label: 'Baixo 5 Cordas',
+      strings: [
+        { label: '5ª B', note: 'B0', midi: 23 },
         { label: '4ª E', note: 'E1', midi: 28 },
         { label: '3ª A', note: 'A1', midi: 33 },
         { label: '2ª D', note: 'D2', midi: 38 },
@@ -72,6 +124,58 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
         { label: '3ª D', note: 'D4', midi: 62 },
         { label: '2ª A', note: 'A4', midi: 69 },
         { label: '1ª E', note: 'E5', midi: 76 }
+      ]
+    },
+    viola: {
+      label: 'Viola de Arco',
+      strings: [
+        { label: '4ª C', note: 'C3', midi: 48 },
+        { label: '3ª G', note: 'G3', midi: 55 },
+        { label: '2ª D', note: 'D4', midi: 62 },
+        { label: '1ª A', note: 'A4', midi: 69 }
+      ]
+    },
+    cello: {
+      label: 'Violoncelo',
+      strings: [
+        { label: '4ª C', note: 'C2', midi: 36 },
+        { label: '3ª G', note: 'G2', midi: 43 },
+        { label: '2ª D', note: 'D3', midi: 50 },
+        { label: '1ª A', note: 'A3', midi: 57 }
+      ]
+    },
+    bandolim: {
+      label: 'Bandolim',
+      strings: [
+        { label: '4º G', note: 'G3', midi: 55 },
+        { label: '3º D', note: 'D4', midi: 62 },
+        { label: '2º A', note: 'A4', midi: 69 },
+        { label: '1º E', note: 'E5', midi: 76 }
+      ]
+    },
+    bowls: {
+      label: 'Tigelas Tibetanas (Chakras)',
+      strings: [
+        { label: 'C4', note: 'C4', midi: 60, sub: 'Raiz' },
+        { label: 'D4', note: 'D4', midi: 62, sub: 'Sacral' },
+        { label: 'E4', note: 'E4', midi: 64, sub: 'Plexo' },
+        { label: 'F4', note: 'F4', midi: 65, sub: 'Coração' },
+        { label: 'G4', note: 'G4', midi: 67, sub: 'Garganta' },
+        { label: 'A4', note: 'A4', midi: 69, sub: '3º Olho' },
+        { label: 'B4', note: 'B4', midi: 71, sub: 'Coroa' }
+      ]
+    },
+    kalimba: {
+      label: 'Kalimba (Dó Maior)',
+      strings: [
+        { label: 'C4', note: 'C4', midi: 60 },
+        { label: 'D4', note: 'D4', midi: 62 },
+        { label: 'E4', note: 'E4', midi: 64 },
+        { label: 'F4', note: 'F4', midi: 65 },
+        { label: 'G4', note: 'G4', midi: 67 },
+        { label: 'A4', note: 'A4', midi: 69 },
+        { label: 'B4', note: 'B4', midi: 71 },
+        { label: 'C5', note: 'C5', midi: 72 }
       ]
     }
   };
@@ -795,7 +899,7 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
       return { freq: null, rms, db };
     }
 
-    const minFreq = 50;
+    const minFreq = 28;
     const maxFreq = 1800;
     const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
     const maxLag = Math.min(Math.floor(len / 2), Math.floor(sampleRate / minFreq));
@@ -1783,9 +1887,11 @@ const CHECKOUT_URL_ANUAL = 'https://checkout.exemplo.com/vibrasom-pro-anual';
 
     $('#stringsGrid').innerHTML = mode.strings.map((s) => {
       const f = midiToFreq(s.midi, state.tunerRefHz);
+      const subHtml = s.sub ? `<span class="string-sub">${escapeHtml(s.sub)}</span>` : '';
       return `<button type="button" class="string-btn" data-string-midi="${s.midi}" data-string-freq="${f.toFixed(2)}">
         <strong>${escapeHtml(s.label)}</strong>
         <span>${f.toFixed(1)} Hz</span>
+        ${subHtml}
       </button>`;
     }).join('');
 

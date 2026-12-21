@@ -1295,6 +1295,7 @@ input[type="range"]::-moz-range-thumb {
 .mode-pills, .filter-pills {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
 }
 
@@ -1431,6 +1432,12 @@ input[type="range"]::-moz-range-thumb {
 .string-btn span {
   font-size: 0.72rem;
   color: var(--text-muted);
+}
+
+.string-btn .string-sub {
+  font-size: 0.68rem;
+  color: var(--cyan);
+  margin-top: 1px;
 }
 
 .string-btn:hover,

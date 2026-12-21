@@ -1,5 +1,7 @@
 'use strict';
 
+const { notifyAdmin } = require('./_notify-admin');
+
 /**
  * VibraSom PRO — Webhook Oficial do Mercado Pago
  * Endpoint: POST /api/webhook-mp
@@ -305,12 +307,27 @@ module.exports = async function handler(req, res) {
           cycle: 'mensal',
           days: 32
         });
+        await notifyAdmin({
+          eventType: 'pro_activated',
+          email: result.email || email,
+          planCycle: 'mensal',
+          currentPeriodEnd: result.current_period_end,
+          provider: 'mercadopago',
+          action: result.action
+        }).catch(() => {});
         res.status(200).json({ ok: true, type, id, mp_status: status, ...result });
         return;
       }
 
       if (status === 'cancelled' || status === 'paused') {
         const result = await revokePro(supabaseUrl, serviceRoleKey, { userId, email });
+        await notifyAdmin({
+          eventType: 'canceled',
+          email: result.email || email,
+          planCycle: 'mensal',
+          provider: 'mercadopago',
+          action: result.action
+        }).catch(() => {});
         res.status(200).json({ ok: true, type, id, mp_status: status, ...result });
         return;
       }
@@ -361,12 +378,27 @@ module.exports = async function handler(req, res) {
           cycle,
           days
         });
+        await notifyAdmin({
+          eventType: 'pro_activated',
+          email: result.email || email,
+          planCycle: cycle,
+          currentPeriodEnd: result.current_period_end,
+          provider: 'mercadopago',
+          action: result.action
+        }).catch(() => {});
         res.status(200).json({ ok: true, type, id, mp_status: status, ...result });
         return;
       }
 
       if (status === 'refunded' || status === 'charged_back') {
         const result = await revokePro(supabaseUrl, serviceRoleKey, { userId, email });
+        await notifyAdmin({
+          eventType: 'canceled',
+          email: result.email || email,
+          planCycle: cycle,
+          provider: 'mercadopago',
+          action: result.action
+        }).catch(() => {});
         res.status(200).json({ ok: true, type, id, mp_status: status, ...result });
         return;
       }

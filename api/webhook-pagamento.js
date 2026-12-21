@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { notifyAdmin } = require('./_notify-admin');
 
 /**
  * VibraSom PRO — Webhook automático de pagamento
@@ -373,6 +374,14 @@ module.exports = async function handler(req, res) {
         );
 
         console.log('[webhook-pagamento] PRO ativado em profiles', { email, planCycle, provider, periodEnd });
+        await notifyAdmin({
+          eventType: 'pro_activated',
+          email,
+          planCycle,
+          currentPeriodEnd: periodEnd,
+          provider,
+          action: 'profile_activated'
+        }).catch(() => {});
         res.status(200).json({
           ok: true,
           action: 'profile_activated',
@@ -407,6 +416,14 @@ module.exports = async function handler(req, res) {
       }
 
       console.log('[webhook-pagamento] Salvo em pending_subscriptions', { email, planCycle, provider, periodEnd });
+      await notifyAdmin({
+        eventType: 'pro_activated',
+        email,
+        planCycle,
+        currentPeriodEnd: periodEnd,
+        provider,
+        action: 'pending_subscription_saved'
+      }).catch(() => {});
       res.status(200).json({
         ok: true,
         action: 'pending_subscription_saved',
@@ -452,6 +469,13 @@ module.exports = async function handler(req, res) {
     );
 
     console.log('[webhook-pagamento] Acesso revogado', { email, newStatus, provider, hadProfile: Boolean(profile) });
+    await notifyAdmin({
+      eventType: newStatus === 'past_due' ? 'past_due' : 'canceled',
+      email,
+      planCycle,
+      provider,
+      action: profile ? 'profile_downgraded' : 'pending_removed'
+    }).catch(() => {});
     res.status(200).json({
       ok: true,
       action: profile ? 'profile_downgraded' : 'pending_removed',

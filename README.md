@@ -46,6 +46,9 @@ No painel da Vercel → **Settings → Environment Variables**, configure:
 | `APP_URL` | Sim (pagamentos) | URL pública do app (ex.: `https://vibrasom-pro.vercel.app`) usada nos redirects e `notification_url`. |
 | `WEBHOOK_SECRET` | Opcional | Token secreto do webhook genérico (`/api/webhook-pagamento`) para Kiwify / Asaas / Stripe. |
 | `GEMINI_MODEL` | Opcional | Força um modelo Gemini específico (ex.: `gemini-3.5-flash-lite`). |
+| `RESEND_API_KEY` + `ADMIN_EMAIL` | Opcional | Aviso automático por e-mail quando um cliente assina ou cancela (`RESEND_FROM` opcional). |
+| `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | Opcional | Alerta instantâneo no celular via Telegram a cada nova venda. |
+| `ADMIN_WEBHOOK_URL` | Opcional | Alerta via Discord, Slack, n8n, Make ou automação de WhatsApp. |
 
 Após salvar ou alterar qualquer variável na Vercel, clique em **Redeploy** (ou faça um `git push`).
 

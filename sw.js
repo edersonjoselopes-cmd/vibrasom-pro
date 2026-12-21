@@ -2,7 +2,7 @@
  * Estratégia Network-First para HTML, CSS e JS (evita cache travado no celular)
  * Cache-First para ícones/manifest e Network-Only para /api/*
  */
-const CACHE_NAME = 'vibrasom-pro-v3';
+const CACHE_NAME = 'vibrasom-pro-v4';
 const APP_SHELL = [
   '/',
   '/index.html',
