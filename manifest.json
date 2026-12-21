@@ -1,0 +1,27 @@
+{
+  "name": "VibraSom PRO — Frequência, Vibração & Terapia Sonora",
+  "short_name": "VibraSom PRO",
+  "description": "Analisador de frequências em tempo real, gerador de batidas binaurais estéreo, afinador profissional, biblioteca de som e Tutor IA.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "lang": "pt-BR",
+  "categories": ["music", "health", "utilities", "education"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

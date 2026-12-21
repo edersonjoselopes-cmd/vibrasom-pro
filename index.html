@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>VibraSom PRO — Frequência, Vibração &amp; Terapia Sonora</title>
+  <meta name="description" content="Analisador de frequências em tempo real, gerador de batidas binaurais estéreo, afinador profissional, biblioteca de som e Tutor IA.">
+  <meta name="theme-color" content="#090d16">
+  <meta name="color-scheme" content="dark">
+
+  <!-- PWA & Mobile Meta -->
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="VibraSom PRO">
+
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-violet"></div>
+  </div>
+
+  <!-- Header & Desktop Navigation -->
+  <header class="app-header">
+    <div class="header-inner">
+      <a href="#analyzer" class="brand" data-tab-link="analyzer" aria-label="VibraSom PRO Início">
+        <img src="/icon-192.png" alt="Logo VibraSom PRO" class="brand-icon" width="36" height="36">
+        <div class="brand-text">
+          <span class="brand-name">VibraSom <span class="badge-pro">PRO</span></span>
+          <span class="brand-sub">Frequência &amp; Terapia Sonora</span>
+        </div>
+      </a>
+
+      <nav class="desktop-nav" aria-label="Navegação principal">
+        <button type="button" class="nav-btn active" data-tab="analyzer">
+          <span class="nav-icon" aria-hidden="true">📊</span>
+          <span>Analisador</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="binaural">
+          <span class="nav-icon" aria-hidden="true">🎧</span>
+          <span>Binaural</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="tuner">
+          <span class="nav-icon" aria-hidden="true">🎸</span>
+          <span>Afinador</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="learn">
+          <span class="nav-icon" aria-hidden="true">📚</span>
+          <span>Aprender</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="tutor">
+          <span class="nav-icon" aria-hidden="true">🤖</span>
+          <span>Tutor IA</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" id="btnInstallApp" class="btn-header btn-install" aria-label="Instalar aplicativo">
+          <span aria-hidden="true">📲</span>
+          <span class="btn-label">Instalar App</span>
+        </button>
+        <button type="button" id="btnOpenPro" class="btn-header btn-pro" aria-label="Ver Planos PRO">
+          <span aria-hidden="true">👑</span>
+          <span class="btn-label">Planos PRO</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="app-main">
+    <!-- ========== ABA 1: ANALISADOR EM TEMPO REAL ========== -->
+    <section id="tab-analyzer" class="tab-panel active" role="tabpanel" aria-label="Analisador em Tempo Real">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Analisador em Tempo Real</h1>
+          <p class="panel-desc">Captação de alta precisão por autocorrelação com detecção de 432 Hz, 440 Hz e Solfeggio.</p>
+        </div>
+        <div class="control-row">
+          <div class="segmented" role="group" aria-label="Referência de afinação do analisador">
+            <button type="button" class="seg-btn active" data-ref-toggle="440">440 Hz</button>
+            <button type="button" class="seg-btn" data-ref-toggle="432">432 Hz</button>
+          </div>
+          <button type="button" id="btnAnalyzerMic" class="btn-primary">
+            <span class="mic-dot" aria-hidden="true"></span>
+            <span id="analyzerMicLabel">Ativar Microfone</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Painel de Diagnóstico Técnico (exibido em caso de erro de microfone) -->
+      <div id="micDiagnosticPanel" class="diagnostic-panel hidden" role="alert">
+        <div class="diagnostic-header">
+          <div class="diagnostic-title">
+            <span aria-hidden="true">⚠️</span>
+            <strong>Diagnóstico Técnico do Microfone</strong>
+          </div>
+          <div class="diagnostic-actions">
+            <button type="button" id="btnCopyDiagnostic" class="btn-small">📋 Copiar</button>
+            <button type="button" id="btnCloseDiagnostic" class="btn-small btn-ghost" aria-label="Fechar diagnóstico">✕</button>
+          </div>
+        </div>
+        <p id="diagnosticAdvice" class="diagnostic-advice"></p>
+        <pre id="diagnosticDetails" class="diagnostic-code"></pre>
+      </div>
+
+      <!-- Leitura Principal -->
+      <div class="readout-hero card">
+        <div class="hero-main">
+          <div class="hero-freq-wrap">
+            <span id="liveHz" class="hero-hz tabular-nums">0.0</span>
+            <span class="hero-unit">Hz</span>
+          </div>
+          <div class="hero-meta">
+            <span id="liveNote" class="hero-note">--</span>
+            <span id="liveSpecialBadge" class="special-badge hidden"></span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="metric-label">Desvio</span>
+            <span id="liveCents" class="metric-val tabular-nums">0¢</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Intensidade</span>
+            <span id="liveDb" class="metric-val tabular-nums">-∞ dB</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Estabilidade</span>
+            <span id="liveStability" class="metric-val tabular-nums">0%</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Status</span>
+            <span id="liveStatus" class="metric-val status-idle">Aguardando</span>
+          </div>
+        </div>
+
+        <div class="stability-track" aria-hidden="true">
+          <div id="stabilityFill" class="stability-fill"></div>
+        </div>
+      </div>
+
+      <!-- Visualizador Canvas -->
+      <div class="card visualizer-card">
+        <div class="card-bar">
+          <h2 class="card-title">Visualizador Acústico</h2>
+          <div class="segmented" role="group" aria-label="Modo do visualizador">
+            <button type="button" class="seg-btn active" data-viz-mode="spectrum">Espectro &amp; Ondas</button>
+            <button type="button" class="seg-btn" data-viz-mode="mandala">Mandala Cimática</button>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="analyzerCanvas" width="800" height="320" aria-label="Visualização sonora em tempo real"></canvas>
+          <div id="canvasOverlayHint" class="canvas-hint">Toque em <strong>Ativar Microfone</strong> para visualizar as ondas em tempo real</div>
+        </div>
+      </div>
+
+      <!-- Histórico & Estatísticas -->
+      <div class="card">
+        <div class="card-bar wrap-bar">
+          <div>
+            <h2 class="card-title">Histórico da Sessão</h2>
+            <p class="card-sub">Registre medições estáveis e exporte seu relatório completo.</p>
+          </div>
+          <div class="action-group">
+            <label class="toggle-chip" title="Capturar automaticamente leituras estáveis a cada 1,5s">
+              <input type="checkbox" id="chkAutoLog" checked>
+              <span>Auto</span>
+            </label>
+            <button type="button" id="btnLogManual" class="btn-small">📌 Registrar</button>
+            <button type="button" id="btnClearHistory" class="btn-small btn-ghost">🗑️ Limpar</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-pill">
+            <span class="stat-label">Leituras</span>
+            <strong id="statCount" class="stat-num tabular-nums">0</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Média</span>
+            <strong id="statAvg" class="stat-num tabular-nums">-- Hz</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Mínima</span>
+            <strong id="statMin" class="stat-num tabular-nums">-- Hz</strong>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Máxima</span>
+            <strong id="statMax" class="stat-num tabular-nums">-- Hz</strong>
+          </div>
+        </div>
+
+        <div class="export-bar">
+          <span class="export-label">Exportar sessão:</span>
+          <button type="button" id="btnExportTxt" class="btn-small">📄 .TXT</button>
+          <button type="button" id="btnExportCsv" class="btn-small">📊 .CSV</button>
+          <button type="button" id="btnExportPdf" class="btn-small">🖨️ PDF</button>
+        </div>
+
+        <div class="history-wrap">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Hz</th>
+                <th>Nota</th>
+                <th>Desvio</th>
+                <th>dB</th>
+                <th>Estab.</th>
+                <th>Detecção</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr class="empty-row">
+                <td colspan="7">Nenhuma leitura registrada nesta sessão ainda.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== ABA 2: BINAURAL & TONS ========== -->
+    <section id="tab-binaural" class="tab-panel" role="tabpanel" aria-label="Binaural e Tons Puros">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Binaural &amp; Tons Puros</h1>
+          <p class="panel-desc">Síntese estéreo em Web Audio com controle de volume suave e fade-out automático.</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Modo de síntese">
+          <button type="button" class="seg-btn active" data-synth-mode="binaural">Binaural Estéreo</button>
+          <button type="button" class="seg-btn" data-synth-mode="pure">Tom Puro</button>
+        </div>
+      </div>
+
+      <!-- Painel Principal do Gerador -->
+      <div class="card synth-hero">
+        <div class="synth-display">
+          <div>
+            <span id="synthModeLabel" class="synth-badge">Binaural Estéreo • Use fones de ouvido</span>
+            <div id="synthReadoutMain" class="synth-readout tabular-nums">200.0 Hz <span class="synth-sep">|</span> Δ 10.0 Hz</div>
+            <div id="synthReadoutSub" class="synth-sub">Esq: 200.0 Hz • Dir: 210.0 Hz • Alpha (Foco Calmo)</div>
+          </div>
+          <button type="button" id="btnSynthPlay" class="btn-play" aria-label="Reproduzir ou parar áudio">
+            <span id="synthPlayIcon" aria-hidden="true">▶</span>
+            <span id="synthPlayText">Iniciar Som</span>
+          </button>
+        </div>
+
+        <!-- Controles Binaural -->
+        <div id="controlsBinaural" class="synth-controls">
+          <div class="preset-label">Ondas Cerebrais (Presets Binaurais)</div>
+          <div class="preset-grid">
+            <button type="button" class="preset-btn" data-binaural-preset="delta">
+              <strong>Delta</strong><span>2 Hz • Sono</span>
+            </button>
+            <button type="button" class="preset-btn" data-binaural-preset="theta">
+              <strong>Theta</strong><span>6 Hz • Meditação</span>
+            </button>
+            <button type="button" class="preset-btn active" data-binaural-preset="alpha">
+              <strong>Alpha</strong><span>10 Hz • Foco Calmo</span>
+            </button>
+            <button type="button" class="preset-btn" data-binaural-preset="beta">
+              <strong>Beta</strong><span>18 Hz • Alerta</span>
+            </button>
+            <button type="button" class="preset-btn" data-binaural-preset="gamma">
+              <strong>Gamma</strong><span>40 Hz • Clareza</span>
+            </button>
+          </div>
+
+          <div class="sliders-two">
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="binauralCarrier">Portadora (Base L)</label>
+                <span id="binauralCarrierVal" class="tabular-nums">200 Hz</span>
+              </div>
+              <input type="range" id="binauralCarrier" min="100" max="500" step="1" value="200">
+            </div>
+            <div class="slider-group">
+              <div class="slider-head">
+                <label for="binauralBeat">Batida Binaural (Δ L/R)</label>
+                <span id="binauralBeatVal" class="tabular-nums">10.0 Hz</span>
+              </div>
+              <input type="range" id="binauralBeat" min="0.5" max="45" step="0.5" value="10">
+            </div>
+          </div>
+          <p class="tip-box">🎧 Para sentir a batida binaural, utilize fones de ouvido estéreo. O canal esquerdo toca a portadora e o direito toca portadora + Δ.</p>
+        </div>
+
+        <!-- Controles Tom Puro -->
+        <div id="controlsPure" class="synth-controls hidden">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="pureFreqSlider">Frequência (50 – 1200 Hz)</label>
+              <div class="inline-num">
+                <input type="number" id="pureFreqInput" min="50" max="1200" step="0.5" value="432" aria-label="Frequência em Hz">
+                <span>Hz</span>
+              </div>
+            </div>
+            <input type="range" id="pureFreqSlider" min="50" max="1200" step="0.5" value="432">
+          </div>
+
+          <div class="wave-row">
+            <span class="preset-label">Forma de onda:</span>
+            <div class="segmented" role="group" aria-label="Forma de onda">
+              <button type="button" class="seg-btn active" data-waveform="sine">Senoidal</button>
+              <button type="button" class="seg-btn" data-waveform="triangle">Triangular</button>
+            </div>
+          </div>
+
+          <div class="preset-label">Presets 432 / 440 &amp; Solfeggio</div>
+          <div class="chip-grid" id="purePresetChips">
+            <!-- Preenchido via JS -->
+          </div>
+        </div>
+
+        <!-- Volume & Timer -->
+        <div class="synth-footer">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="synthVolume">Volume Suave</label>
+              <span id="synthVolumeVal" class="tabular-nums">35%</span>
+            </div>
+            <input type="range" id="synthVolume" min="0" max="100" step="1" value="35">
+          </div>
+
+          <div class="timer-group">
+            <div class="slider-head">
+              <span>Timer de Sessão (fade-out automático)</span>
+              <span id="timerCountdown" class="timer-badge tabular-nums">Livre</span>
+            </div>
+            <div class="timer-btns" role="group" aria-label="Duração do timer">
+              <button type="button" class="timer-btn active" data-timer-min="0">Livre</button>
+              <button type="button" class="timer-btn" data-timer-min="5">5 min</button>
+              <button type="button" class="timer-btn" data-timer-min="10">10 min</button>
+              <button type="button" class="timer-btn" data-timer-min="15">15 min</button>
+              <button type="button" class="timer-btn" data-timer-min="30">30 min</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== ABA 3: AFINADOR PRO ========== -->
+    <section id="tab-tuner" class="tab-panel" role="tabpanel" aria-label="Afinador Pro">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Afinador Pro</h1>
+          <p class="panel-desc">Precisão de ±3¢ na zona verde com referência selecionável e tons de cordas.</p>
+        </div>
+        <div class="control-row">
+          <div class="segmented" role="group" aria-label="Referência do afinador">
+            <button type="button" class="seg-btn active" data-ref-toggle="440">440 Hz</button>
+            <button type="button" class="seg-btn" data-ref-toggle="432">432 Hz</button>
+          </div>
+          <button type="button" id="btnTunerMic" class="btn-primary">
+            <span class="mic-dot" aria-hidden="true"></span>
+            <span id="tunerMicLabel">Ativar Microfone</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Diagnóstico compartilhado opcional dentro do afinador -->
+      <div id="tunerDiagPlaceholder"></div>
+
+      <div class="card tuner-card">
+        <div class="mode-pills" role="group" aria-label="Modo de instrumento">
+          <button type="button" class="mode-pill active" data-tuner-mode="chromatic">Cromático</button>
+          <button type="button" class="mode-pill" data-tuner-mode="guitar">Violão/Guitarra</button>
+          <button type="button" class="mode-pill" data-tuner-mode="ukulele">Ukulele</button>
+          <button type="button" class="mode-pill" data-tuner-mode="bass">Baixo</button>
+          <button type="button" class="mode-pill" data-tuner-mode="violin">Violino</button>
+        </div>
+
+        <!-- Medidor Arco & Agulha SVG -->
+        <div class="gauge-wrap">
+          <svg id="tunerGauge" viewBox="0 0 360 210" class="tuner-svg" aria-label="Medidor de afinação em cents">
+            <defs>
+              <linearGradient id="gaugeTrackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f43f5e"/>
+                <stop offset="28%" stop-color="#f59e0b"/>
+                <stop offset="46%" stop-color="#10b981"/>
+                <stop offset="54%" stop-color="#10b981"/>
+                <stop offset="72%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#f43f5e"/>
+              </linearGradient>
+            </defs>
+            <!-- Arco de fundo -->
+            <path d="M 30 185 A 150 150 0 0 1 330 185" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="16" stroke-linecap="round"/>
+            <!-- Arco colorido -->
+            <path d="M 30 185 A 150 150 0 0 1 330 185" fill="none" stroke="url(#gaugeTrackGrad)" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+            <!-- Zona verde ±3¢ -->
+            <path d="M 166 35.6 A 150 150 0 0 1 194 35.6" fill="none" stroke="#10b981" stroke-width="18" stroke-linecap="round" opacity="0.4"/>
+            <!-- Marcações -->
+            <g class="gauge-labels" fill="#94a3b8" font-size="11" font-family="system-ui, sans-serif" text-anchor="middle">
+              <text x="26" y="204">-50¢</text>
+              <text x="86" y="90">-25¢</text>
+              <text x="180" y="22" fill="#10b981" font-weight="700">0¢</text>
+              <text x="274" y="90">+25¢</text>
+              <text x="334" y="204">+50¢</text>
+            </g>
+            <!-- Agulha rotativa -->
+            <g id="tunerNeedle" transform="rotate(0 180 185)">
+              <line x1="180" y1="185" x2="180" y2="48" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="180" cy="48" r="5" fill="#22d3ee"/>
+            </g>
+            <circle cx="180" cy="185" r="10" fill="#0f172a" stroke="#22d3ee" stroke-width="3"/>
+          </svg>
+
+          <div class="tuner-readout">
+            <div id="tunerNote" class="tuner-note">--</div>
+            <div class="tuner-sub-row">
+              <span id="tunerHz" class="tabular-nums">-- Hz</span>
+              <span>•</span>
+              <span id="tunerCents" class="tabular-nums">0¢</span>
+            </div>
+            <div id="tunerHint" class="tuner-hint">Ative o microfone ou toque uma corda abaixo</div>
+          </div>
+        </div>
+
+        <!-- Botões de Cordas -->
+        <div id="stringsSection" class="strings-section hidden">
+          <div class="strings-head">
+            <span>Toque para ouvir o tom de referência (<strong id="stringsRefLabel">A4 = 440 Hz</strong>):</span>
+          </div>
+          <div id="stringsGrid" class="strings-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== ABA 4: APRENDER ========== -->
+    <section id="tab-learn" class="tab-panel" role="tabpanel" aria-label="Biblioteca Aprender">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Aprender</h1>
+          <p class="panel-desc">Explore ciência do som, escala Solfeggio e ondas cerebrais — com áudio em cada cartão.</p>
+        </div>
+        <div class="filter-pills" role="group" aria-label="Filtrar biblioteca">
+          <button type="button" class="mode-pill active" data-learn-filter="all">Todos</button>
+          <button type="button" class="mode-pill" data-learn-filter="science">Ciência do Som</button>
+          <button type="button" class="mode-pill" data-learn-filter="solfeggio">Solfeggio</button>
+          <button type="button" class="mode-pill" data-learn-filter="brainwaves">Ondas Cerebrais</button>
+        </div>
+      </div>
+
+      <div id="learnGrid" class="learn-grid">
+        <!-- Preenchido via JS -->
+      </div>
+    </section>
+
+    <!-- ========== ABA 5: TUTOR IA (GEMINI) ========== -->
+    <section id="tab-tutor" class="tab-panel" role="tabpanel" aria-label="Tutor IA Gemini">
+      <div class="panel-header">
+        <div>
+          <h1 class="panel-title">Tutor IA <span class="badge-gemini">Gemini 2.5 Flash</span></h1>
+          <p class="panel-desc">Tire dúvidas sobre frequências, afinação, binaurais e sua última medição do analisador.</p>
+        </div>
+      </div>
+
+      <div class="card chat-card">
+        <div id="tutorContextBanner" class="context-banner">
+          <span aria-hidden="true">📡</span>
+          <span id="tutorContextText">Nenhuma medição recente do Analisador ainda. Você pode fazer perguntas ou medir um som na aba <strong>Analisador</strong>.</span>
+        </div>
+
+        <div id="chatMessages" class="chat-messages" aria-live="polite">
+          <div class="chat-msg msg-bot">
+            <div class="msg-avatar" aria-hidden="true">✨</div>
+            <div class="msg-bubble">
+              <p>Olá! Sou o <strong>Tutor IA do VibraSom PRO</strong>. Quando você medir um som no <strong>Analisador</strong>, eu envio automaticamente a frequência e a nota para analisarmos juntos.</p>
+              <p>Escolha uma pergunta rápida abaixo ou escreva sua dúvida!</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-prompts" aria-label="Perguntas rápidas">
+          <button type="button" class="prompt-chip" data-prompt="Analise a minha última medição do analisador.">🔍 Analisar última medição</button>
+          <button type="button" class="prompt-chip" data-prompt="Qual a diferença real entre 432 Hz e 440 Hz?">🎼 432 Hz vs 440 Hz</button>
+          <button type="button" class="prompt-chip" data-prompt="Qual onda binaural usar para foco, sono e meditação?">🎧 Binaural ideal</button>
+          <button type="button" class="prompt-chip" data-prompt="O que é a frequência 528 Hz na escala Solfeggio?">✨ Sobre 528 Hz</button>
+          <button type="button" class="prompt-chip" data-prompt="Como melhorar a estabilidade e afinação da minha voz?">🎤 Estabilidade vocal</button>
+        </div>
+
+        <form id="tutorForm" class="chat-input-row">
+          <input type="text" id="tutorInput" placeholder="Pergunte sobre Hz, afinação, Solfeggio ou binaurais..." maxlength="1000" autocomplete="off" aria-label="Sua pergunta para o Tutor IA">
+          <button type="submit" id="btnTutorSend" class="btn-primary">Enviar</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="Navegação inferior">
+    <button type="button" class="mob-nav-btn active" data-tab="analyzer">
+      <span aria-hidden="true">📊</span>
+      <span>Analisador</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-tab="binaural">
+      <span aria-hidden="true">🎧</span>
+      <span>Binaural</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-tab="tuner">
+      <span aria-hidden="true">🎸</span>
+      <span>Afinador</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-tab="learn">
+      <span aria-hidden="true">📚</span>
+      <span>Aprender</span>
+    </button>
+    <button type="button" class="mob-nav-btn" data-tab="tutor">
+      <span aria-hidden="true">🤖</span>
+      <span>Tutor IA</span>
+    </button>
+  </nav>
+
+  <!-- ========== MODAL: INSTALAR APP (PWA / iOS) ========== -->
+  <div id="modalInstall" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalInstallTitle">
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal="modalInstall" aria-label="Fechar modal">✕</button>
+      <div class="modal-icon-wrap">
+        <img src="/icon-192.png" alt="Ícone VibraSom PRO" width="60" height="60">
+      </div>
+      <h2 id="modalInstallTitle" class="modal-title">Instalar VibraSom PRO</h2>
+      <div id="modalInstallContent" class="modal-body">
+        <!-- Preenchido dinamicamente conforme plataforma -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btnTriggerNativeInstall" class="btn-primary btn-full hidden">📲 Instalar Agora</button>
+        <button type="button" class="btn-small btn-ghost btn-full" data-close-modal="modalInstall">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== MODAL: PLANOS PRO ========== -->
+  <div id="modalPro" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalProTitle">
+    <div class="modal-card modal-wide">
+      <button type="button" class="modal-close" data-close-modal="modalPro" aria-label="Fechar modal">✕</button>
+      <div class="pro-header">
+        <span class="pro-crown" aria-hidden="true">👑</span>
+        <h2 id="modalProTitle" class="modal-title">VibraSom PRO</h2>
+        <p class="modal-subtitle">Desbloqueie todo o potencial de frequência, afinação de estúdio e terapia sonora ilimitada.</p>
+      </div>
+
+      <div class="plans-grid">
+        <div class="plan-card">
+          <div class="plan-badge">Flexível</div>
+          <h3 class="plan-name">Plano Mensal</h3>
+          <div class="plan-price">R$ 29<span>,90/mês</span></div>
+          <ul class="plan-features">
+            <li>✓ Sessões e exportações ilimitadas (TXT, CSV, PDF)</li>
+            <li>✓ Todas as frequências Solfeggio e Binaurais</li>
+            <li>✓ Afinador Pro 432/440 Hz sem anúncios</li>
+            <li>✓ Tutor IA Gemini 2.5 Flash prioritário</li>
+          </ul>
+          <a id="linkPlanMensal" href="#" target="_blank" rel="noopener noreferrer" class="btn-plan">Assinar Mensal</a>
+        </div>
+
+        <div class="plan-card plan-featured">
+          <div class="plan-badge plan-badge-hot">Mais Popular • Economize 45%</div>
+          <h3 class="plan-name">Plano Anual</h3>
+          <div class="plan-price">R$ 197<span>,00/ano</span></div>
+          <div class="plan-equiv">Equivale a apenas R$ 16,42/mês</div>
+          <ul class="plan-features">
+            <li>✓ Tudo do Plano Mensal incluído</li>
+            <li>✓ Acesso vitalício às futuras atualizações do ano</li>
+            <li>✓ Novos modos de Mandala Cimática</li>
+            <li>✓ Suporte prioritário e guia em PDF</li>
+          </ul>
+          <a id="linkPlanAnual" href="#" target="_blank" rel="noopener noreferrer" class="btn-plan btn-plan-hot">Assinar Anual</a>
+        </div>
+      </div>
+
+      <div id="proConfigNotice" class="config-notice hidden">
+        ℹ️ <strong>Aviso de configuração:</strong> Os links de pagamento ainda estão como exemplo. Atualize as constantes <code>CHECKOUT_URL_MENSAL</code> e <code>CHECKOUT_URL_ANUAL</code> no topo de <code>app.js</code>.
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== RELATÓRIO DE IMPRESSÃO (PDF via @media print) ========== -->
+  <section id="printReport" class="print-report" aria-hidden="true">
+    <h1>VibraSom PRO — Relatório de Análise Sonora</h1>
+    <p id="printMeta"></p>
+    <div id="printStats" class="print-stats"></div>
+    <table class="print-table">
+      <thead>
+        <tr>
+          <th>Hora</th>
+          <th>Frequência (Hz)</th>
+          <th>Nota</th>
+          <th>Desvio (¢)</th>
+          <th>Intensidade (dB)</th>
+          <th>Estabilidade</th>
+          <th>Detecção</th>
+        </tr>
+      </thead>
+      <tbody id="printHistoryBody"></tbody>
+    </table>
+    <p class="print-foot">Gerado por VibraSom PRO — Frequência, Vibração &amp; Terapia Sonora.</p>
+  </section>
+
+  <!-- Toast de Feedback -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
